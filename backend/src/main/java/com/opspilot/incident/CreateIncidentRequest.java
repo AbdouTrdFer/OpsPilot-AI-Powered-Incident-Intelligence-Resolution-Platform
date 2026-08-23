@@ -1,4 +1,4 @@
-package com.opspilot.incidents;
+package com.opspilot.incident;
 
 import java.util.UUID;
 
@@ -11,7 +11,7 @@ public record CreateIncidentRequest(
 		UUID serviceId,
 
 		@NotBlank(message = "title is required")
-		@Size(max = 200, message = "title must be at most 200 characters")
+		@Size(max = 150, message = "title must be at most 150 characters")
 		String title,
 
 		@Size(max = 1000, message = "description must be at most 1000 characters")

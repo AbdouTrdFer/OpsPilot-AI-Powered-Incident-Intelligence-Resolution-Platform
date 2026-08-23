@@ -1,4 +1,4 @@
-package com.opspilot.incidents;
+package com.opspilot.incident;
 
 import java.util.Optional;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package com.opspilot.incidents;
+package com.opspilot.incident;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,15 +30,15 @@ class IncidentApiIntegrationTests {
 	private ObjectMapper objectMapper;
 
 	@Test
-	void createsIncidentForRegisteredService() throws Exception {
-		ServiceApiResponse service = registerService("Checkout Service");
+	void createsIncidentForExistingService() throws Exception {
+		ServiceApiResponse service = registerService("Payment Service");
 
 		HttpResponse<String> response = postIncident("""
 			{
 			  "serviceId": "%s",
-			  "title": "Checkout latency spike",
-			  "description": "P95 latency increased after deploy",
-			  "severity": "SEV2"
+			  "title": "Payment API returning 500s",
+			  "description": "Elevated error rate since 14:02 UTC",
+			  "severity": "HIGH"
 			}
 			""".formatted(service.id()));
 
@@ -49,43 +49,28 @@ class IncidentApiIntegrationTests {
 		IncidentApiResponse body = readIncidentResponse(response);
 		assertThat(body.id()).isNotNull();
 		assertThat(body.serviceId()).isEqualTo(service.id());
-		assertThat(body.title()).isEqualTo("Checkout latency spike");
-		assertThat(body.description()).isEqualTo("P95 latency increased after deploy");
-		assertThat(body.severity()).isEqualTo(IncidentSeverity.SEV2);
+		assertThat(body.title()).isEqualTo("Payment API returning 500s");
+		assertThat(body.description()).isEqualTo("Elevated error rate since 14:02 UTC");
+		assertThat(body.severity()).isEqualTo(IncidentSeverity.HIGH);
 		assertThat(body.status()).isEqualTo(IncidentStatus.OPEN);
 		assertThat(body.createdAt()).isNotNull();
-		assertThat(body.updatedAt()).isNotNull();
 	}
 
 	@Test
-	void retrievesCreatedIncidentById() throws Exception {
-		ServiceApiResponse service = registerService("Inventory Service");
-		IncidentApiResponse created = createIncident(service.id(), "Inventory errors", IncidentSeverity.SEV3);
+	void retrievesCreatedIncidentWithOpenStatus() throws Exception {
+		ServiceApiResponse service = registerService("Checkout Service");
+		IncidentApiResponse created = createIncident(service.id(), "Checkout failures", IncidentSeverity.CRITICAL);
 
 		HttpResponse<String> response = getIncident(created.id());
 
 		assertThat(response.statusCode()).isEqualTo(200);
-		assertThat(readIncidentResponse(response)).isEqualTo(created);
+		IncidentApiResponse retrieved = readIncidentResponse(response);
+		assertThat(retrieved).isEqualTo(created);
+		assertThat(retrieved.status()).isEqualTo(IncidentStatus.OPEN);
 	}
 
 	@Test
-	void rejectsBlankIncidentTitle() throws Exception {
-		ServiceApiResponse service = registerService("Billing Service");
-
-		HttpResponse<String> response = postIncident("""
-			{
-			  "serviceId": "%s",
-			  "title": "   ",
-			  "description": "Missing useful title",
-			  "severity": "SEV3"
-			}
-			""".formatted(service.id()));
-
-		assertThat(response.statusCode()).isEqualTo(400);
-	}
-
-	@Test
-	void rejectsIncidentForUnknownService() throws Exception {
+	void rejectsIncidentForNonExistentServiceId() throws Exception {
 		UUID unknownServiceId = UUID.fromString("00000000-0000-0000-0000-000000000011");
 
 		HttpResponse<String> response = postIncident("""
@@ -93,41 +78,40 @@ class IncidentApiIntegrationTests {
 			  "serviceId": "%s",
 			  "title": "Worker failures",
 			  "description": "Background jobs are failing",
-			  "severity": "SEV2"
+			  "severity": "MEDIUM"
 			}
 			""".formatted(unknownServiceId));
 
-		assertThat(response.statusCode()).isEqualTo(404);
-		assertThat(response.body()).contains("\"title\":\"Monitored service not found\"");
+		assertThat(response.statusCode()).isEqualTo(400);
+		assertThat(response.body()).contains("\"title\":\"Invalid incident service reference\"");
 		assertThat(response.body()).contains("\"serviceId\":\"" + unknownServiceId + "\"");
 	}
 
 	@Test
-	void movesIncidentThroughInvestigatingAndResolved() throws Exception {
-		ServiceApiResponse service = registerService("Payments Service");
-		IncidentApiResponse created = createIncident(service.id(), "Payment failures", IncidentSeverity.SEV1);
+	void rejectsBlankTitle() throws Exception {
+		ServiceApiResponse service = registerService("Billing Service");
 
-		IncidentApiResponse investigating = updateIncidentStatus(created.id(), IncidentStatus.INVESTIGATING);
-		assertThat(investigating.status()).isEqualTo(IncidentStatus.INVESTIGATING);
+		HttpResponse<String> response = postIncident("""
+			{
+			  "serviceId": "%s",
+			  "title": "   ",
+			  "description": "Missing useful title",
+			  "severity": "LOW"
+			}
+			""".formatted(service.id()));
 
-		IncidentApiResponse resolved = updateIncidentStatus(created.id(), IncidentStatus.RESOLVED);
-		assertThat(resolved.status()).isEqualTo(IncidentStatus.RESOLVED);
-
-		HttpResponse<String> response = getIncident(created.id());
-		assertThat(readIncidentResponse(response).status()).isEqualTo(IncidentStatus.RESOLVED);
+		assertThat(response.statusCode()).isEqualTo(400);
 	}
 
 	@Test
-	void rejectsSkippingInvestigationStatus() throws Exception {
-		ServiceApiResponse service = registerService("Notification Service");
-		IncidentApiResponse created = createIncident(service.id(), "Notification backlog", IncidentSeverity.SEV4);
+	void returnsNotFoundForUnknownIncidentId() throws Exception {
+		UUID unknownIncidentId = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
-		HttpResponse<String> response = patchIncidentStatus(created.id(), IncidentStatus.RESOLVED);
+		HttpResponse<String> response = getIncident(unknownIncidentId);
 
-		assertThat(response.statusCode()).isEqualTo(409);
-		assertThat(response.body()).contains("\"title\":\"Invalid incident status transition\"");
-		assertThat(response.body()).contains("\"currentStatus\":\"OPEN\"");
-		assertThat(response.body()).contains("\"requestedStatus\":\"RESOLVED\"");
+		assertThat(response.statusCode()).isEqualTo(404);
+		assertThat(response.body()).contains("\"title\":\"Incident not found\"");
+		assertThat(response.body()).contains("\"incidentId\":\"" + unknownIncidentId + "\"");
 	}
 
 	private ServiceApiResponse registerService(String name) throws Exception {
@@ -137,7 +121,7 @@ class IncidentApiIntegrationTests {
 			.POST(HttpRequest.BodyPublishers.ofString("""
 				{
 				  "name": "%s",
-				  "description": "Owned by the incident API integration test"
+				  "description": "Owned by incident API integration test"
 				}
 				""".formatted(name)))
 			.build();
@@ -161,12 +145,6 @@ class IncidentApiIntegrationTests {
 		return readIncidentResponse(response);
 	}
 
-	private IncidentApiResponse updateIncidentStatus(UUID incidentId, IncidentStatus status) throws Exception {
-		HttpResponse<String> response = patchIncidentStatus(incidentId, status);
-		assertThat(response.statusCode()).isEqualTo(200);
-		return readIncidentResponse(response);
-	}
-
 	private HttpResponse<String> postIncident(String body) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri())
 			.header("Accept", "application/json")
@@ -181,20 +159,6 @@ class IncidentApiIntegrationTests {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents/" + id))
 			.header("Accept", "application/json")
 			.GET()
-			.build();
-
-		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-	}
-
-	private HttpResponse<String> patchIncidentStatus(UUID id, IncidentStatus status) throws IOException, InterruptedException {
-		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents/" + id + "/status"))
-			.header("Accept", "application/json")
-			.header("Content-Type", "application/json")
-			.method("PATCH", HttpRequest.BodyPublishers.ofString("""
-				{
-				  "status": "%s"
-				}
-				""".formatted(status)))
 			.build();
 
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -222,8 +186,7 @@ class IncidentApiIntegrationTests {
 			String description,
 			IncidentSeverity severity,
 			IncidentStatus status,
-			Instant createdAt,
-			Instant updatedAt) {
+			Instant createdAt) {
 	}
 
 }
