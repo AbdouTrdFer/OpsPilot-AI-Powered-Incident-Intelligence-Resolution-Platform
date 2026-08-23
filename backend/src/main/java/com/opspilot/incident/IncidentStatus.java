@@ -1,4 +1,4 @@
-package com.opspilot.incidents;
+package com.opspilot.incident;
 
 public enum IncidentStatus {
 

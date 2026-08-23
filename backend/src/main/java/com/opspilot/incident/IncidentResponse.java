@@ -1,4 +1,4 @@
-package com.opspilot.incidents;
+package com.opspilot.incident;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -10,8 +10,7 @@ public record IncidentResponse(
 		String description,
 		IncidentSeverity severity,
 		IncidentStatus status,
-		Instant createdAt,
-		Instant updatedAt) {
+		Instant createdAt) {
 
 	public static IncidentResponse from(Incident incident) {
 		return new IncidentResponse(
@@ -21,8 +20,7 @@ public record IncidentResponse(
 			incident.description(),
 			incident.severity(),
 			incident.status(),
-			incident.createdAt(),
-			incident.updatedAt());
+			incident.createdAt());
 	}
 
 }
