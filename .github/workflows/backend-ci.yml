@@ -42,3 +42,6 @@ jobs:
       - name: Verify backend
         working-directory: backend
         run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Build backend container
+        run: docker build --tag opspilot-backend:ci backend
