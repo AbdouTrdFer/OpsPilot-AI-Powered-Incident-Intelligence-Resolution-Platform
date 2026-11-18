@@ -1,6 +1,7 @@
 name: Backend CI
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "backend/**"
@@ -10,9 +11,17 @@ on:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Check out repository
@@ -32,4 +41,4 @@ jobs:
 
       - name: Verify backend
         working-directory: backend
-        run: ./mvnw verify
+        run: ./mvnw --batch-mode --no-transfer-progress verify
