@@ -14,9 +14,13 @@ The repository currently contains a tested Spring Boot backend MVP using in-memo
 - guarded lifecycle transitions: `OPEN → INVESTIGATING → RESOLVED`;
 - mandatory resolution notes for resolved incidents;
 - chronological lifecycle audit events;
+- bounded pagination with service, status, and severity filters;
 - RFC 9457-style problem responses for API errors;
-- Actuator health checks; and
-- GitHub Actions verification on Java 17.
+- request correlation through `X-Request-Id`;
+- liveness, readiness, and graceful shutdown support;
+- a hardened non-root container image;
+- a repeatable k6 lifecycle load test; and
+- GitHub Actions verification and container builds on Java 17.
 
 Data is not yet persisted between application restarts. Oracle persistence, authentication, the dashboard, RAG, anomaly detection, and AI-supported investigation are planned—not implemented.
 
@@ -64,7 +68,13 @@ cd backend
 The API starts at `http://localhost:8080`. Check readiness with:
 
 ```bash
-curl http://localhost:8080/actuator/health
+curl http://localhost:8080/actuator/health/readiness
+```
+
+Or build and run the hardened container:
+
+```bash
+docker compose up --build
 ```
 
 ## Verify
@@ -134,11 +144,21 @@ curl http://localhost:8080/api/v1/incidents/<incident-id>/events
 | `POST` | `/api/v1/services` | Register a monitored service |
 | `GET` | `/api/v1/services/{id}` | Retrieve a monitored service |
 | `POST` | `/api/v1/incidents` | Create an incident |
-| `GET` | `/api/v1/incidents` | List incidents, newest first |
+| `GET` | `/api/v1/incidents` | List and filter incidents with bounded pagination |
 | `GET` | `/api/v1/incidents/{id}` | Retrieve an incident |
 | `PATCH` | `/api/v1/incidents/{id}/status` | Advance the lifecycle |
 | `GET` | `/api/v1/incidents/{id}/events` | Read lifecycle events |
 | `GET` | `/actuator/health` | Check application health |
+| `GET` | `/actuator/health/liveness` | Check whether the process is alive |
+| `GET` | `/actuator/health/readiness` | Check whether the process can receive traffic |
+
+Incident list parameters are `page` (default `0`), `size` (default `20`, maximum `100`), `serviceId`, `status`, and `severity`.
+
+## Production-readiness direction
+
+Kubernetes, gateways, load balancing, rate limiting, and distributed caching are intentionally deferred while the application stores data in process memory. Multiple replicas would currently hold inconsistent datasets.
+
+[ADR 0001](docs/adr/0001-defer-kubernetes-until-shared-persistence.md) records the decision, the work already completed to prepare for orchestration, and the criteria that must be met before horizontal scaling is correct. See [load-tests/README.md](load-tests/README.md) for the k6 scenario.
 
 ## Roadmap
 
