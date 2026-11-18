@@ -23,6 +23,7 @@ public class IncidentApplicationService {
 
 	public Incident create(UUID serviceId, String title, String description, IncidentSeverity severity) {
 		validateServiceExists(serviceId);
+		Instant createdAt = Instant.now();
 
 		Incident incident = new Incident(
 			UUID.randomUUID(),
@@ -31,7 +32,10 @@ public class IncidentApplicationService {
 			normalizeDescription(description),
 			severity,
 			IncidentStatus.OPEN,
-			Instant.now());
+			null,
+			createdAt,
+			createdAt,
+			null);
 
 		return incidentRepository.save(incident);
 	}
@@ -43,6 +47,12 @@ public class IncidentApplicationService {
 
 	public List<Incident> list() {
 		return incidentRepository.findAll();
+	}
+
+	public Incident transitionStatus(UUID id, IncidentStatus targetStatus, String resolutionSummary) {
+		Incident incident = get(id);
+		Incident updated = incident.transitionTo(targetStatus, resolutionSummary, Instant.now());
+		return incidentRepository.save(updated);
 	}
 
 	private void validateServiceExists(UUID serviceId) {

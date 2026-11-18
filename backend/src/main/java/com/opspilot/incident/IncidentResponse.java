@@ -10,7 +10,10 @@ public record IncidentResponse(
 		String description,
 		IncidentSeverity severity,
 		IncidentStatus status,
-		Instant createdAt) {
+		String resolutionSummary,
+		Instant createdAt,
+		Instant updatedAt,
+		Instant resolvedAt) {
 
 	public static IncidentResponse from(Incident incident) {
 		return new IncidentResponse(
@@ -20,7 +23,10 @@ public record IncidentResponse(
 			incident.description(),
 			incident.severity(),
 			incident.status(),
-			incident.createdAt());
+			incident.resolutionSummary(),
+			incident.createdAt(),
+			incident.updatedAt(),
+			incident.resolvedAt());
 	}
 
 }

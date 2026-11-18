@@ -135,6 +135,64 @@ class IncidentApiIntegrationTests {
 		assertThat(response.body()).contains("\"incidentId\":\"" + unknownIncidentId + "\"");
 	}
 
+	@Test
+	void transitionsIncidentThroughInvestigationToResolution() throws Exception {
+		ServiceApiResponse service = registerService("Orders Service");
+		IncidentApiResponse created = createIncident(service.id(), "Orders delayed", IncidentSeverity.HIGH);
+
+		HttpResponse<String> investigatingResponse = patchStatus(created.id(), """
+			{
+			  "status": "INVESTIGATING"
+			}
+			""");
+		IncidentApiResponse investigating = readIncidentResponse(investigatingResponse);
+		assertThat(investigatingResponse.statusCode()).isEqualTo(200);
+		assertThat(investigating.status()).isEqualTo(IncidentStatus.INVESTIGATING);
+		assertThat(investigating.updatedAt()).isAfterOrEqualTo(created.updatedAt());
+		assertThat(investigating.resolvedAt()).isNull();
+
+		HttpResponse<String> resolvedResponse = patchStatus(created.id(), """
+			{
+			  "status": "RESOLVED",
+			  "resolutionSummary": "  Restarted the stalled consumer group  "
+			}
+			""");
+		IncidentApiResponse resolved = readIncidentResponse(resolvedResponse);
+		assertThat(resolvedResponse.statusCode()).isEqualTo(200);
+		assertThat(resolved.status()).isEqualTo(IncidentStatus.RESOLVED);
+		assertThat(resolved.resolutionSummary()).isEqualTo("Restarted the stalled consumer group");
+		assertThat(resolved.resolvedAt()).isNotNull();
+	}
+
+	@Test
+	void rejectsSkippedStatusTransition() throws Exception {
+		ServiceApiResponse service = registerService("Notification Service");
+		IncidentApiResponse created = createIncident(service.id(), "Delivery failure", IncidentSeverity.MEDIUM);
+
+		HttpResponse<String> response = patchStatus(created.id(), """
+			{
+			  "status": "RESOLVED",
+			  "resolutionSummary": "Provider recovered"
+			}
+			""");
+
+		assertThat(response.statusCode()).isEqualTo(409);
+		assertThat(response.body()).contains("Invalid incident status transition");
+		assertThat(response.body()).contains("\"currentStatus\":\"OPEN\"");
+	}
+
+	@Test
+	void requiresResolutionSummary() throws Exception {
+		ServiceApiResponse service = registerService("Reports Service");
+		IncidentApiResponse created = createIncident(service.id(), "Reports unavailable", IncidentSeverity.LOW);
+		patchStatus(created.id(), "{\"status\":\"INVESTIGATING\"}");
+
+		HttpResponse<String> response = patchStatus(created.id(), "{\"status\":\"RESOLVED\"}");
+
+		assertThat(response.statusCode()).isEqualTo(400);
+		assertThat(response.body()).contains("Missing resolution summary");
+	}
+
 	private ServiceApiResponse registerService(String name) throws Exception {
 		HttpRequest request = HttpRequest.newBuilder(serviceUri())
 			.header("Accept", "application/json")
@@ -185,6 +243,16 @@ class IncidentApiIntegrationTests {
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
+	private HttpResponse<String> patchStatus(UUID id, String body) throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents/" + id + "/status"))
+			.header("Accept", "application/json")
+			.header("Content-Type", "application/json")
+			.method("PATCH", HttpRequest.BodyPublishers.ofString(body))
+			.build();
+
+		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
 	private IncidentApiResponse readIncidentResponse(HttpResponse<String> response) throws IOException {
 		return objectMapper.readValue(response.body(), IncidentApiResponse.class);
 	}
@@ -207,7 +275,10 @@ class IncidentApiIntegrationTests {
 			String description,
 			IncidentSeverity severity,
 			IncidentStatus status,
-			Instant createdAt) {
+			String resolutionSummary,
+			Instant createdAt,
+			Instant updatedAt,
+			Instant resolvedAt) {
 	}
 
 }

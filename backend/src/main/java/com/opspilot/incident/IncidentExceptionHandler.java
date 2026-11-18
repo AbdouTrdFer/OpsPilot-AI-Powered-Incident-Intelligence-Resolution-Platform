@@ -60,4 +60,31 @@ public class IncidentExceptionHandler {
 		return ResponseEntity.badRequest().body(problemDetail);
 	}
 
+	@ExceptionHandler(InvalidIncidentStatusTransitionException.class)
+	public ResponseEntity<ProblemDetail> handleInvalidStatusTransition(
+			InvalidIncidentStatusTransitionException exception) {
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+			HttpStatus.CONFLICT,
+			"Incident cannot transition from " + exception.getCurrentStatus()
+				+ " to " + exception.getTargetStatus());
+		problemDetail.setTitle("Invalid incident status transition");
+		problemDetail.setProperty("incidentId", exception.getIncidentId());
+		problemDetail.setProperty("currentStatus", exception.getCurrentStatus());
+		problemDetail.setProperty("targetStatus", exception.getTargetStatus());
+
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
+	}
+
+	@ExceptionHandler(MissingResolutionSummaryException.class)
+	public ResponseEntity<ProblemDetail> handleMissingResolutionSummary(
+			MissingResolutionSummaryException exception) {
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+			HttpStatus.BAD_REQUEST,
+			"resolutionSummary is required when resolving an incident");
+		problemDetail.setTitle("Missing resolution summary");
+		problemDetail.setProperty("incidentId", exception.getIncidentId());
+
+		return ResponseEntity.badRequest().body(problemDetail);
+	}
+
 }
