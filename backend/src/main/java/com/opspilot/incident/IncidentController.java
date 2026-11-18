@@ -1,6 +1,7 @@
 package com.opspilot.incident;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -40,6 +41,13 @@ public class IncidentController {
 	@GetMapping("/{id}")
 	public IncidentResponse get(@PathVariable UUID id) {
 		return IncidentResponse.from(applicationService.get(id));
+	}
+
+	@GetMapping
+	public List<IncidentResponse> list() {
+		return applicationService.list().stream()
+			.map(IncidentResponse::from)
+			.toList();
 	}
 
 }

@@ -1,5 +1,7 @@
 package com.opspilot.incident;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +23,13 @@ public class InMemoryIncidentRepository implements IncidentRepository {
 	@Override
 	public Optional<Incident> findById(UUID id) {
 		return Optional.ofNullable(incidents.get(id));
+	}
+
+	@Override
+	public List<Incident> findAll() {
+		return incidents.values().stream()
+			.sorted(Comparator.comparing(Incident::createdAt).reversed())
+			.toList();
 	}
 
 }

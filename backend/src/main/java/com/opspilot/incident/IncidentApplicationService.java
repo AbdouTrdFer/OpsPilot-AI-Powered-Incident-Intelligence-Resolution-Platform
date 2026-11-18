@@ -1,6 +1,7 @@
 package com.opspilot.incident;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import com.opspilot.servicecatalog.MonitoredServiceRepository;
@@ -38,6 +39,10 @@ public class IncidentApplicationService {
 	public Incident get(UUID id) {
 		return incidentRepository.findById(id)
 			.orElseThrow(() -> new IncidentNotFoundException(id));
+	}
+
+	public List<Incident> list() {
+		return incidentRepository.findAll();
 	}
 
 	private void validateServiceExists(UUID serviceId) {

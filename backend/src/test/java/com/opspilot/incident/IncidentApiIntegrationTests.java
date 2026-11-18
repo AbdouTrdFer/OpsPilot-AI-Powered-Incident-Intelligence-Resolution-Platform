@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,26 @@ class IncidentApiIntegrationTests {
 		IncidentApiResponse retrieved = readIncidentResponse(response);
 		assertThat(retrieved).isEqualTo(created);
 		assertThat(retrieved.status()).isEqualTo(IncidentStatus.OPEN);
+	}
+
+	@Test
+	void listsIncidentsNewestFirst() throws Exception {
+		ServiceApiResponse service = registerService("Search Service");
+		IncidentApiResponse first = createIncident(service.id(), "Search latency", IncidentSeverity.MEDIUM);
+		IncidentApiResponse second = createIncident(service.id(), "Search outage", IncidentSeverity.CRITICAL);
+
+		HttpRequest request = HttpRequest.newBuilder(incidentUri())
+			.header("Accept", "application/json")
+			.GET()
+			.build();
+		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		List<IncidentApiResponse> incidents = objectMapper.readValue(
+			response.body(),
+			objectMapper.getTypeFactory().constructCollectionType(List.class, IncidentApiResponse.class));
+		assertThat(incidents).extracting(IncidentApiResponse::id)
+			.containsSubsequence(second.id(), first.id());
 	}
 
 	@Test
