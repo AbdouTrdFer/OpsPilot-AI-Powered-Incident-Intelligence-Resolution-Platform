@@ -174,3 +174,7 @@ AI output will be presented as a hypothesis with supporting evidence and human v
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) for the architecture constraints, engineering conventions, definition of done, and current milestone. Keep changes focused, include tests for behavior changes, and use Conventional Commit messages.
+
+## Versioning
+
+OpsPilot uses Semantic Versioning and is currently developed as `0.1.0-SNAPSHOT`. Release-impacting changes are recorded in [CHANGELOG.md](CHANGELOG.md); Git tags use the `vMAJOR.MINOR.PATCH` format.
