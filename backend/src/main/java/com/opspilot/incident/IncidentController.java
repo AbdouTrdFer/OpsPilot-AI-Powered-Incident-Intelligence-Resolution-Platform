@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -45,10 +46,30 @@ public class IncidentController {
 	}
 
 	@GetMapping
-	public List<IncidentResponse> list() {
-		return applicationService.list().stream()
+	public IncidentPageResponse list(
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size,
+			@RequestParam(required = false) UUID serviceId,
+			@RequestParam(required = false) IncidentStatus status,
+			@RequestParam(required = false) IncidentSeverity severity) {
+		validatePageRequest(page, size);
+
+		List<IncidentResponse> matchingIncidents = applicationService.list(serviceId, status, severity).stream()
 			.map(IncidentResponse::from)
 			.toList();
+		long requestedOffset = (long) page * size;
+		int fromIndex = (int) Math.min(requestedOffset, matchingIncidents.size());
+		int toIndex = Math.min(fromIndex + size, matchingIncidents.size());
+		int totalPages = matchingIncidents.isEmpty()
+			? 0
+			: (int) Math.ceil((double) matchingIncidents.size() / size);
+
+		return new IncidentPageResponse(
+			matchingIncidents.subList(fromIndex, toIndex),
+			page,
+			size,
+			matchingIncidents.size(),
+			totalPages);
 	}
 
 	@PatchMapping("/{id}/status")
@@ -66,6 +87,15 @@ public class IncidentController {
 		return applicationService.listEvents(id).stream()
 			.map(IncidentEventResponse::from)
 			.toList();
+	}
+
+	private void validatePageRequest(int page, int size) {
+		if (page < 0) {
+			throw new InvalidIncidentQueryException("page must be greater than or equal to 0");
+		}
+		if (size < 1 || size > 100) {
+			throw new InvalidIncidentQueryException("size must be between 1 and 100");
+		}
 	}
 
 }

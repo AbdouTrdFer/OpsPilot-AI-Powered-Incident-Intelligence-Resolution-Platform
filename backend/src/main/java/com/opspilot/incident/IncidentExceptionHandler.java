@@ -87,4 +87,14 @@ public class IncidentExceptionHandler {
 		return ResponseEntity.badRequest().body(problemDetail);
 	}
 
+	@ExceptionHandler(InvalidIncidentQueryException.class)
+	public ResponseEntity<ProblemDetail> handleInvalidIncidentQuery(InvalidIncidentQueryException exception) {
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+			HttpStatus.BAD_REQUEST,
+			exception.getMessage());
+		problemDetail.setTitle("Invalid incident query");
+
+		return ResponseEntity.badRequest().body(problemDetail);
+	}
+
 }

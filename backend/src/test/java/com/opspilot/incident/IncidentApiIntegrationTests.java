@@ -83,11 +83,46 @@ class IncidentApiIntegrationTests {
 		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
 		assertThat(response.statusCode()).isEqualTo(200);
-		List<IncidentApiResponse> incidents = objectMapper.readValue(
-			response.body(),
-			objectMapper.getTypeFactory().constructCollectionType(List.class, IncidentApiResponse.class));
-		assertThat(incidents).extracting(IncidentApiResponse::id)
+		IncidentPageApiResponse incidents = objectMapper.readValue(response.body(), IncidentPageApiResponse.class);
+		assertThat(incidents.content()).extracting(IncidentApiResponse::id)
 			.containsSubsequence(second.id(), first.id());
+	}
+
+	@Test
+	void paginatesAndFiltersIncidentsByService() throws Exception {
+		ServiceApiResponse service = registerService("Catalog Service");
+		createIncident(service.id(), "Catalog slow", IncidentSeverity.MEDIUM);
+		IncidentApiResponse second = createIncident(service.id(), "Catalog unavailable", IncidentSeverity.CRITICAL);
+		IncidentApiResponse third = createIncident(service.id(), "Catalog errors", IncidentSeverity.HIGH);
+
+		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve(
+			"/api/v1/incidents?serviceId=" + service.id() + "&page=0&size=2"))
+			.header("Accept", "application/json")
+			.GET()
+			.build();
+		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		IncidentPageApiResponse page = objectMapper.readValue(response.body(), IncidentPageApiResponse.class);
+		assertThat(page.content()).extracting(IncidentApiResponse::id)
+			.containsExactly(third.id(), second.id());
+		assertThat(page.page()).isZero();
+		assertThat(page.size()).isEqualTo(2);
+		assertThat(page.totalElements()).isEqualTo(3);
+		assertThat(page.totalPages()).isEqualTo(2);
+	}
+
+	@Test
+	void rejectsExcessiveIncidentPageSize() throws Exception {
+		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents?size=101"))
+			.header("Accept", "application/json")
+			.GET()
+			.build();
+
+		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+		assertThat(response.statusCode()).isEqualTo(400);
+		assertThat(response.body()).contains("Invalid incident query");
 	}
 
 	@Test
@@ -311,6 +346,14 @@ class IncidentApiIntegrationTests {
 			IncidentStatus currentStatus,
 			String summary,
 			Instant occurredAt) {
+	}
+
+	private record IncidentPageApiResponse(
+			List<IncidentApiResponse> content,
+			int page,
+			int size,
+			long totalElements,
+			int totalPages) {
 	}
 
 }

@@ -50,8 +50,15 @@ public class IncidentApplicationService {
 			.orElseThrow(() -> new IncidentNotFoundException(id));
 	}
 
-	public List<Incident> list() {
-		return incidentRepository.findAll();
+	public List<Incident> list(
+			UUID serviceId,
+			IncidentStatus status,
+			IncidentSeverity severity) {
+		return incidentRepository.findAll().stream()
+			.filter(incident -> serviceId == null || incident.serviceId().equals(serviceId))
+			.filter(incident -> status == null || incident.status() == status)
+			.filter(incident -> severity == null || incident.severity() == severity)
+			.toList();
 	}
 
 	public Incident transitionStatus(UUID id, IncidentStatus targetStatus, String resolutionSummary) {
