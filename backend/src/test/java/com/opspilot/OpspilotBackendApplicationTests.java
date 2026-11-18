@@ -21,8 +21,22 @@ class OpspilotBackendApplicationTests {
 
 	@Test
 	void healthEndpointReturnsUp() throws IOException, InterruptedException {
+		assertHealthEndpoint("/actuator/health");
+	}
+
+	@Test
+	void readinessProbeReturnsUp() throws IOException, InterruptedException {
+		assertHealthEndpoint("/actuator/health/readiness");
+	}
+
+	@Test
+	void livenessProbeReturnsUp() throws IOException, InterruptedException {
+		assertHealthEndpoint("/actuator/health/liveness");
+	}
+
+	private void assertHealthEndpoint(String path) throws IOException, InterruptedException {
 		HttpClient client = HttpClient.newHttpClient();
-		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/health"))
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 			.GET()
 			.build();
 
