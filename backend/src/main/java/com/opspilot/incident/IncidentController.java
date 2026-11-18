@@ -61,4 +61,11 @@ public class IncidentController {
 			request.resolutionSummary()));
 	}
 
+	@GetMapping("/{id}/events")
+	public List<IncidentEventResponse> listEvents(@PathVariable UUID id) {
+		return applicationService.listEvents(id).stream()
+			.map(IncidentEventResponse::from)
+			.toList();
+	}
+
 }

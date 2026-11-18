@@ -162,6 +162,20 @@ class IncidentApiIntegrationTests {
 		assertThat(resolved.status()).isEqualTo(IncidentStatus.RESOLVED);
 		assertThat(resolved.resolutionSummary()).isEqualTo("Restarted the stalled consumer group");
 		assertThat(resolved.resolvedAt()).isNotNull();
+
+		HttpResponse<String> eventsResponse = getIncidentEvents(created.id());
+		List<IncidentEventApiResponse> events = objectMapper.readValue(
+			eventsResponse.body(),
+			objectMapper.getTypeFactory().constructCollectionType(List.class, IncidentEventApiResponse.class));
+		assertThat(eventsResponse.statusCode()).isEqualTo(200);
+		assertThat(events).extracting(IncidentEventApiResponse::type)
+			.containsExactly(
+				IncidentEventType.CREATED,
+				IncidentEventType.STATUS_CHANGED,
+				IncidentEventType.STATUS_CHANGED);
+		assertThat(events.get(2).previousStatus()).isEqualTo(IncidentStatus.INVESTIGATING);
+		assertThat(events.get(2).currentStatus()).isEqualTo(IncidentStatus.RESOLVED);
+		assertThat(events.get(2).summary()).contains("Restarted the stalled consumer group");
 	}
 
 	@Test
@@ -253,6 +267,15 @@ class IncidentApiIntegrationTests {
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
+	private HttpResponse<String> getIncidentEvents(UUID id) throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents/" + id + "/events"))
+			.header("Accept", "application/json")
+			.GET()
+			.build();
+
+		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
 	private IncidentApiResponse readIncidentResponse(HttpResponse<String> response) throws IOException {
 		return objectMapper.readValue(response.body(), IncidentApiResponse.class);
 	}
@@ -279,6 +302,15 @@ class IncidentApiIntegrationTests {
 			Instant createdAt,
 			Instant updatedAt,
 			Instant resolvedAt) {
+	}
+
+	private record IncidentEventApiResponse(
+			UUID id,
+			IncidentEventType type,
+			IncidentStatus previousStatus,
+			IncidentStatus currentStatus,
+			String summary,
+			Instant occurredAt) {
 	}
 
 }

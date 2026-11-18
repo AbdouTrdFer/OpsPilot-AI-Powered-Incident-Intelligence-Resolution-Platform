@@ -12,12 +12,15 @@ import org.springframework.stereotype.Service;
 public class IncidentApplicationService {
 
 	private final IncidentRepository incidentRepository;
+	private final IncidentEventRepository incidentEventRepository;
 	private final MonitoredServiceRepository monitoredServiceRepository;
 
 	public IncidentApplicationService(
 			IncidentRepository incidentRepository,
+			IncidentEventRepository incidentEventRepository,
 			MonitoredServiceRepository monitoredServiceRepository) {
 		this.incidentRepository = incidentRepository;
+		this.incidentEventRepository = incidentEventRepository;
 		this.monitoredServiceRepository = monitoredServiceRepository;
 	}
 
@@ -37,7 +40,9 @@ public class IncidentApplicationService {
 			createdAt,
 			null);
 
-		return incidentRepository.save(incident);
+		Incident saved = incidentRepository.save(incident);
+		recordEvent(saved, IncidentEventType.CREATED, null, IncidentStatus.OPEN, "Incident created", createdAt);
+		return saved;
 	}
 
 	public Incident get(UUID id) {
@@ -51,8 +56,36 @@ public class IncidentApplicationService {
 
 	public Incident transitionStatus(UUID id, IncidentStatus targetStatus, String resolutionSummary) {
 		Incident incident = get(id);
-		Incident updated = incident.transitionTo(targetStatus, resolutionSummary, Instant.now());
-		return incidentRepository.save(updated);
+		Instant transitionTime = Instant.now();
+		Incident updated = incident.transitionTo(targetStatus, resolutionSummary, transitionTime);
+		Incident saved = incidentRepository.save(updated);
+		String summary = targetStatus == IncidentStatus.RESOLVED
+			? "Incident resolved: " + saved.resolutionSummary()
+			: "Status changed to " + targetStatus;
+		recordEvent(saved, IncidentEventType.STATUS_CHANGED, incident.status(), targetStatus, summary, transitionTime);
+		return saved;
+	}
+
+	public List<IncidentEvent> listEvents(UUID incidentId) {
+		get(incidentId);
+		return incidentEventRepository.findByIncidentId(incidentId);
+	}
+
+	private void recordEvent(
+			Incident incident,
+			IncidentEventType type,
+			IncidentStatus previousStatus,
+			IncidentStatus currentStatus,
+			String summary,
+			Instant occurredAt) {
+		incidentEventRepository.save(new IncidentEvent(
+			UUID.randomUUID(),
+			incident.id(),
+			type,
+			previousStatus,
+			currentStatus,
+			summary,
+			occurredAt));
 	}
 
 	private void validateServiceExists(UUID serviceId) {
