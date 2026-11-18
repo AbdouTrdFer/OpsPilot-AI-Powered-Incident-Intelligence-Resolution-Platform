@@ -13,6 +13,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
+import com.opspilot.web.RequestCorrelationFilter;
+
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class OpspilotBackendApplicationTests {
 
@@ -32,6 +34,37 @@ class OpspilotBackendApplicationTests {
 	@Test
 	void livenessProbeReturnsUp() throws IOException, InterruptedException {
 		assertHealthEndpoint("/actuator/health/liveness");
+	}
+
+	@Test
+	void echoesSafeRequestIdForDistributedTracing() throws IOException, InterruptedException {
+		String requestId = "incident-check-42";
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/health"))
+			.header(RequestCorrelationFilter.REQUEST_ID_HEADER, requestId)
+			.GET()
+			.build();
+
+		HttpResponse<String> response = HttpClient.newHttpClient()
+			.send(request, HttpResponse.BodyHandlers.ofString());
+
+		assertThat(response.headers().firstValue(RequestCorrelationFilter.REQUEST_ID_HEADER))
+			.contains(requestId);
+	}
+
+	@Test
+	void replacesUnsafeRequestId() throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/health"))
+			.header(RequestCorrelationFilter.REQUEST_ID_HEADER, "unsafe request id")
+			.GET()
+			.build();
+
+		HttpResponse<String> response = HttpClient.newHttpClient()
+			.send(request, HttpResponse.BodyHandlers.ofString());
+
+		assertThat(response.headers().firstValue(RequestCorrelationFilter.REQUEST_ID_HEADER))
+			.hasValueSatisfying(value -> assertThat(value)
+				.matches("[0-9a-fA-F-]{36}")
+				.isNotEqualTo("unsafe request id"));
 	}
 
 	private void assertHealthEndpoint(String path) throws IOException, InterruptedException {
