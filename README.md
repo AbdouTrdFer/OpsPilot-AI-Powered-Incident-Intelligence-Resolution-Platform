@@ -14,9 +14,11 @@ The Java backend owns incident creation, deduplication, and lifecycle. The Go co
 
 - Register a monitored service and create or retrieve incidents through the Java API.
 - Send a `PROBE_FAILURE` or `RECOVERY` signal to `/api/v1/signals` using an API key. The same `Idempotency-Key` returns the original result. Signal evidence is available at `/api/v1/incidents/{id}/signals`.
-- The Go collector probes configured HTTP or TCP targets and emits signals on degraded, down, and recovery transitions.
+- The Go collector probes configured HTTP or TCP targets and emits signals on degraded, down, and recovery transitions. It retries temporary delivery failures while running.
 
 Data and idempotency records are in memory and disappear when the backend restarts. There is no dashboard, Oracle database, or AI component yet. The collector has no persistent delivery queue or metrics endpoint.
+
+See [project context](docs/project-context.md) for the component flow, this delivery improvement, verification, and current limits.
 
 ## Run locally
 
