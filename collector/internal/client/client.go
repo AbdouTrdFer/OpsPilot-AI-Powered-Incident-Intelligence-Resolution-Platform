@@ -31,6 +31,16 @@ type Client struct {
 	http     *http.Client
 }
 
+// RejectedError means the backend rejected this signal permanently.
+// Retrying the same payload would block later signals in the collector queue.
+type RejectedError struct {
+	StatusCode int
+}
+
+func (e *RejectedError) Error() string {
+	return fmt.Sprintf("signal rejected with HTTP %d", e.StatusCode)
+}
+
 func New(baseURL, key string) *Client {
 	return &Client{endpoint: strings.TrimRight(baseURL, "/") + "/api/v1/signals", key: key,
 		http: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
@@ -58,8 +68,8 @@ func (c *Client) Send(ctx context.Context, signal Signal) error {
 			if resp.StatusCode == http.StatusAccepted {
 				return nil
 			}
-			if resp.StatusCode < 500 {
-				return fmt.Errorf("signal rejected with HTTP %d", resp.StatusCode)
+			if resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout && resp.StatusCode != http.StatusTooManyRequests {
+				return &RejectedError{StatusCode: resp.StatusCode}
 			}
 		} else if ctx.Err() != nil {
 			return ctx.Err()

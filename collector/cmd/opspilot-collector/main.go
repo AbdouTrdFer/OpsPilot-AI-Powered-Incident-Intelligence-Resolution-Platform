@@ -93,24 +93,25 @@ func main() {
 		workers.Wait()
 		close(pending)
 	}()
-	var shutdownAt time.Time
-	for s := range pending {
-		if ctx.Err() != nil && shutdownAt.IsZero() {
-			shutdownAt = time.Now().Add(5 * time.Second)
+	deliveryCtx, cancelDelivery := context.WithCancel(context.Background())
+	defer cancelDelivery()
+	go func() {
+		select {
+		case <-ctx.Done():
+			// Allow a short final flush, then cancel even an in-flight HTTP request.
+			timer := time.NewTimer(5 * time.Second)
+			defer timer.Stop()
+			select {
+			case <-timer.C:
+				cancelDelivery()
+			case <-deliveryCtx.Done():
+			}
+		case <-deliveryCtx.Done():
 		}
-		if !shutdownAt.IsZero() && time.Now().After(shutdownAt) {
-			logger.Warn("shutdown flush deadline reached")
-			break
-		}
-		deliveryCtx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-		if !shutdownAt.IsZero() {
-			cancel()
-			deliveryCtx, cancel = context.WithDeadline(context.Background(), shutdownAt)
-		}
-		if err := api.Send(deliveryCtx, s); err != nil {
-			logger.Error("signal delivery failed", "request_id", s.RequestID, "error", err)
-		}
-		cancel()
+	}()
+	deliverPending(deliveryCtx, pending, api, logger, 2*time.Second)
+	if deliveryCtx.Err() != nil {
+		logger.Warn("shutdown flush deadline reached", "dropped_total", dropped.Load())
 	}
 }
 
