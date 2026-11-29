@@ -1,64 +1,38 @@
-# OpsPilot-AI-Powered-Incident-Intelligence-Resolution-Platform
-OpsPilot is an AI-powered platform that detects, analyzes, and helps resolve software incidents by combining observability data, historical incidents, technical runbooks, machine learning, and intelligent agents.
+# OpsPilot
 
+OpsPilot is a learning project for incident detection and investigation. The repository has two separate applications:
 
----------------------------------------------------------
----------------------------------------------------------
-------------------------------------------------------
+```text
+backend/    Java 17 + Spring Boot: services, incidents, and signal ingestion
+collector/  Go: configured HTTP/TCP probes and signal delivery
+docs/       Architecture decisions and API contract
+```
 
+The Java backend owns incident creation, deduplication, and lifecycle. The Go collector measures target health and reports state changes. See [ADR 0002](docs/adr/0002-go-collector.md).
 
-<img width="1536" height="1024" alt="ChatGPT Image Aug 14, 2026, 10_32_25 PM" src="https://github.com/user-attachments/assets/4a1d702a-188b-4b62-8a79-9874673261eb" />
+## Current status
 
-                            
+- Register a monitored service and create or retrieve incidents through the Java API.
+- Send a `PROBE_FAILURE` or `RECOVERY` signal to `/api/v1/signals` using an API key. The same `Idempotency-Key` returns the original result. Signal evidence is available at `/api/v1/incidents/{id}/signals`.
+- The Go collector probes configured HTTP or TCP targets and emits signals on degraded, down, and recovery transitions.
 
+Data and idempotency records are in memory and disappear when the backend restarts. There is no dashboard, Oracle database, or AI component yet. The collector has no persistent delivery queue or metrics endpoint.
 
-The architecture
+## Run locally
 
+Requirements: Java 17 or later and Go 1.23 or later. Use two terminals from the repository root.
 
-                         ┌───────────────────────────┐
-                         │          USERS            │
-                         │ DevOps • SRE • Engineers  │
-                         └─────────────┬─────────────┘
-                                       │
-                                       ▼
-                         ┌───────────────────────────┐
-                         │       WEB DASHBOARD       │
-                         │   React + TypeScript      │
-                         └─────────────┬─────────────┘
-                                       │
-                                       ▼
-                         ┌───────────────────────────┐
-                         │       API GATEWAY         │
-                         │    Spring Cloud Gateway   │
-                         └─────────────┬─────────────┘
-                                       │
-             ┌─────────────────────────┼─────────────────────────┐
-             ▼                         ▼                         ▼
-   ┌─────────────────┐       ┌─────────────────┐       ┌─────────────────┐
-   │ Incident Service│       │ Service/Monitor │       │ Runbook Service │
-   │   Spring Boot   │       │     Service     │       │   Spring Boot   │
-   └────────┬────────┘       └────────┬────────┘       └────────┬────────┘
-            │                         │                         │
-            └─────────────────────────┼─────────────────────────┘
-                                      ▼
-                         ┌───────────────────────────┐
-                         │     ORACLE DATABASE       │
-                         │ Relational + Vector Data │
-                         └─────────────┬─────────────┘
-                                       │
-                         ┌─────────────┴─────────────┐
-                         ▼                           ▼
-               ┌───────────────────┐       ┌────────────────────┐
-               │   RAG / KNOWLEDGE │       │   AI / ML SERVICE  │
-               │      LAYER        │       │      Python        │
-               └─────────┬─────────┘       └──────────┬─────────┘
-                         │                            │
-                         └──────────────┬─────────────┘
-                                        ▼
-                            ┌────────────────────────┐
-                            │    INCIDENT AGENT      │
-                            │ Search • Logs • Metrics│
-                            │ Runbooks • Diagnosis   │
-                            └────────────────────────┘
+1. Set `OPSPILOT_COLLECTOR_API_KEY` to the same nonempty local secret in both terminals. Keep it out of Git.
+2. Start Java: `cd backend; ./mvnw.cmd spring-boot:run` on Windows or `cd backend && ./mvnw spring-boot:run` on Unix.
+3. Register a service with `POST http://localhost:8080/api/v1/services` and body `{"name":"local-demo"}`. Copy the returned `id`.
+4. Copy `collector/config.example.json` to `collector/config.json`, replace `service_id` with that ID, and set `address` to a target you control.
+5. Start Go: `cd collector; go run ./cmd/opspilot-collector -config config.json`.
 
-              
+Make the target return a non-200 response to generate a signal. See [the signal contract](docs/api/signals.md).
+
+## Verify
+
+- Java: `cd backend; ./mvnw.cmd verify` (Windows) or `./mvnw verify` (Unix).
+- Go: `cd collector; gofmt -w .; go vet ./...; go test -race ./...`.
+
+Next milestone: durable Oracle persistence and versioned migrations. The architecture decisions in `docs/adr/` describe the product direction; they do not imply that every planned feature exists today.

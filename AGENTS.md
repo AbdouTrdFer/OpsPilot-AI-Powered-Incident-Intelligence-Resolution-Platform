@@ -7,7 +7,7 @@
 - **Repository:** `AbdouTrdFer/OpsPilot-AI-Powered-Incident-Intelligence-Resolution-Platform`
 - **Product type:** AI-assisted incident intelligence and resolution platform.
 - **Primary users:** DevOps engineers, SREs, software engineers, and engineering managers.
-- **Portfolio objective:** Demonstrate production-oriented Java/backend engineering, Oracle Database, AI/RAG, DevOps, observability, testing, and cloud skills for software-engineering and Oracle PFE opportunities.
+- **Portfolio objective:** Demonstrate Java backend and Go collector engineering, plus Oracle Database, AI/RAG, DevOps, observability, testing, and cloud skills.
 
 OpsPilot must be developed as a credible engineering product, not as a collection of fashionable technologies and not as an incident CRUD application with a chatbot added afterward.
 
@@ -45,7 +45,7 @@ AI output must be presented as a hypothesis, not guaranteed truth. Show confiden
 
 ## Current Repository State
 
-The repository is in its bootstrap/documentation stage. The README contains the product description and a target architecture poster. Do not claim that planned components are already implemented. Inspect the repository before every task and treat the codebase as the source of truth.
+The repository has a Spring Boot backend for service registration, basic incidents, and in-memory signal ingestion. The separate Go collector probes configured targets and reports state changes. Data is not durable. Oracle persistence, dashboard, authentication beyond a collector API key, and AI are not implemented. Inspect the repository before every task and treat code as the source of truth.
 
 ## Architecture Strategy
 
@@ -95,6 +95,7 @@ Record important architecture changes in `docs/adr/`.
 ## Initial Technology Direction
 
 - **Backend:** Java 17 baseline, Spring Boot, Spring Security, Bean Validation, Spring Data, and REST.
+- **Collector:** Go 1.23 module in `collector/` only. It probes configured targets and sends signals to the Java API; it owns no incident business rules. See ADR 0002.
 - **Frontend:** Next.js with the App Router, React, TypeScript, and Tailwind CSS.
 - **Frontend/backend boundary:** Spring Boot owns the domain model, business rules, persistence, authentication/authorization decisions, and public REST API. Use Next.js Route Handlers only when a thin backend-for-frontend layer is genuinely useful for session handling, proxying, or UI-specific response composition. Do not duplicate core business logic in Next.js.
 - **NestJS:** Not part of the planned stack. Do not add a parallel NestJS backend beside Spring Boot. Introduce NestJS only after an ADR proves a distinct independently deployable TypeScript service is necessary, or if the project explicitly replaces Spring Boot—which would conflict with the current Java/Oracle portfolio objective.
@@ -156,6 +157,7 @@ Prefer the following simple monorepo structure unless the existing code requires
 
 ```text
 backend/             Spring Boot modular backend
+collector/           Go synthetic probe collector
 frontend/            Next.js, React, and TypeScript dashboard
 ai-service/          Python AI/ML service, introduced later
 infra/               Docker, observability, OCI, and Terraform assets
@@ -232,15 +234,7 @@ A task is complete only when:
 
 ## Immediate Next Milestone
 
-The next implementation milestone after documentation is a minimal Spring Boot bootstrap that includes:
-
-- a reproducible build;
-- `/actuator/health` or an equivalent health endpoint;
-- one smoke test;
-- a project-appropriate `.gitignore`;
-- a GitHub Actions workflow that builds and tests the backend.
-
-Do not begin AI, RAG, microservices, or OCI implementation before the core incident vertical slice and its tests are working.
+The next implementation milestone is durable Oracle persistence with versioned migrations. Keep the Java incident domain and the Go probe collector independent. Do not claim the in-memory stores provide durable idempotency or event history.
 
 ## Code Review Rules
 
