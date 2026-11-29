@@ -1,0 +1,29 @@
+name: Collector CI
+
+on:
+  push:
+    paths:
+      - "collector/**"
+      - ".github/workflows/collector-ci.yml"
+  pull_request:
+    paths:
+      - "collector/**"
+      - ".github/workflows/collector-ci.yml"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: collector/go.mod
+      - name: Check formatting
+        working-directory: collector
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        working-directory: collector
+        run: go vet ./...
+      - name: Test with race detector
+        working-directory: collector
+        run: go test -race ./...

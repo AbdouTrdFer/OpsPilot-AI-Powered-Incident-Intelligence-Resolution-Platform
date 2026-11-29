@@ -1,0 +1,14 @@
+{
+  "backend_url": "http://localhost:8080",
+  "targets": [
+    {
+      "name": "local-demo",
+      "service_id": "replace-with-id-from-post-api-v1-services",
+      "type": "http",
+      "address": "http://localhost:8081/health",
+      "interval_seconds": 10,
+      "timeout_seconds": 3,
+      "expected_status": 200
+    }
+  ]
+}
