@@ -49,6 +49,11 @@ class MonitoredServiceApplicationServiceTests {
 	}
 
 	@Test
+	void normalizesBlankDescriptionToNullForOracle() {
+		assertThat(applicationService.register("API", "   ").description()).isNull();
+	}
+
+	@Test
 	void throwsWhenMonitoredServiceDoesNotExist() {
 		UUID unknownServiceId = UUID.fromString("00000000-0000-0000-0000-000000000001");
 

@@ -34,7 +34,8 @@ public class MonitoredServiceApplicationService {
 			return null;
 		}
 
-		return description.trim();
+		String normalized = description.trim();
+		return normalized.isEmpty() ? null : normalized;
 	}
 
 }

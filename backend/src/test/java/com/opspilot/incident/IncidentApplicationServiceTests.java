@@ -68,6 +68,12 @@ class IncidentApplicationServiceTests {
 	}
 
 	@Test
+	void normalizesBlankDescriptionToNullForOracle() {
+		Incident incident = applicationService.create(registerService(), "Failure", "   ", IncidentSeverity.HIGH);
+		assertThat(incident.description()).isNull();
+	}
+
+	@Test
 	void retrievesExistingIncident() {
 		UUID serviceId = registerService();
 		Incident created = applicationService.create(serviceId, "Checkout failures", "Created by unit test", IncidentSeverity.LOW);

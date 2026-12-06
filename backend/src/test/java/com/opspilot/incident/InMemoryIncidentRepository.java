@@ -5,9 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-import org.springframework.stereotype.Repository;
-
-@Repository
+// A unit-test fixture only; production always uses JDBC.
 public class InMemoryIncidentRepository implements IncidentRepository {
 
 	private final ConcurrentMap<UUID, Incident> incidents = new ConcurrentHashMap<>();
