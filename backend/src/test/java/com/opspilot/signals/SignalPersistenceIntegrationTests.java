@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import com.opspilot.servicecatalog.MonitoredServiceApplicationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -74,8 +76,12 @@ class SignalPersistenceIntegrationTests {
         SignalRequest request = request();
         // Force a failure at the final insert, after the other writes have happened.
         String oversizedKey = "k".repeat(151);
+        // Oracle and H2 translate length violations differently. Assert the JDBC
+        // failure and affected column; the checks below prove transaction rollback.
         assertThatThrownBy(() -> signals.accept(oversizedKey, request))
-            .isInstanceOf(DataIntegrityViolationException.class);
+            .isInstanceOf(DataAccessException.class)
+            .hasRootCauseInstanceOf(SQLException.class)
+            .hasMessageContaining("IDEMPOTENCY_KEY");
         assertThat(count("incidents", "service_id", request.serviceId().toString())).isZero();
         assertThat(count("active_signals", "service_id", request.serviceId().toString())).isZero();
         assertThat(count("signal_receipts", "idempotency_key", oversizedKey)).isZero();
