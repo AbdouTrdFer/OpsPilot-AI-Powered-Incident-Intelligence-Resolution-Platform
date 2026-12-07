@@ -80,7 +80,7 @@ class SignalPersistenceIntegrationTests {
         // failure and affected column; the checks below prove transaction rollback.
         assertThatThrownBy(() -> signals.accept(oversizedKey, request))
             .isInstanceOf(DataAccessException.class)
-            .hasRootCauseInstanceOf(SQLException.class)
+            .hasCauseInstanceOf(SQLException.class)
             .hasMessageContaining("IDEMPOTENCY_KEY");
         assertThat(count("incidents", "service_id", request.serviceId().toString())).isZero();
         assertThat(count("active_signals", "service_id", request.serviceId().toString())).isZero();
