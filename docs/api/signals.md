@@ -1,6 +1,6 @@
 # Signal API (prototype)
 
-`POST /api/v1/signals` accepts JSON with `X-API-Key` and `Idempotency-Key` headers. Set `OPSPILOT_COLLECTOR_API_KEY` on both processes. The same idempotency key and request returns the original response for the lifetime of the backend process. Reusing a key with a different request returns `400 Bad Request`.
+`POST /api/v1/signals` accepts JSON with `X-API-Key` and `Idempotency-Key` headers. Set `OPSPILOT_COLLECTOR_API_KEY` on both processes. The same idempotency key and request returns the original response, including after backend restarts, while the receipt remains in Oracle. Reusing a key with a different request returns `400 Bad Request`.
 
 ```json
 {
@@ -16,4 +16,4 @@
 
 Kinds: `PROBE_FAILURE`, `LATENCY_BREACH`, `RECOVERY`. Success is `202 Accepted` with `{ "incidentId": "uuid", "action": "CREATED" | "EVIDENCE_ADDED" | "IGNORED" }`. `RECOVERY` adds evidence to an active incident and never resolves it. Fetch evidence with `GET /api/v1/incidents/{id}/signals`.
 
-The current stores are in memory, so events and idempotency entries disappear on restart. Request and evidence size limits, durable transactional deduplication, and proper service accounts are future work before production use.
+Oracle stores evidence, active mappings, and receipts in the same transaction as incident creation. A database lock protects concurrent ingestion. There is no receipt expiration policy yet. Request/evidence body size limits and proper service accounts remain future work before production use. See [persistence context](../oracle-persistence.md).

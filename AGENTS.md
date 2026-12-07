@@ -45,7 +45,7 @@ AI output must be presented as a hypothesis, not guaranteed truth. Show confiden
 
 ## Current Repository State
 
-The repository has a Spring Boot backend for service registration, basic incidents, and in-memory signal ingestion. The separate Go collector probes configured targets and reports state changes. Data is not durable. Oracle persistence, dashboard, authentication beyond a collector API key, and AI are not implemented. Inspect the repository before every task and treat code as the source of truth.
+The repository has a Spring Boot backend for service registration, basic incidents, and transactional signal ingestion backed by Oracle and Flyway migrations. The separate Go collector probes configured targets and reports state changes; its queue remains in memory. Dashboard, incident lifecycle updates, authentication beyond a collector API key, and AI are not implemented. Inspect the repository before every task and treat code as the source of truth.
 
 ## Architecture Strategy
 
@@ -99,8 +99,8 @@ Record important architecture changes in `docs/adr/`.
 - **Frontend:** Next.js with the App Router, React, TypeScript, and Tailwind CSS.
 - **Frontend/backend boundary:** Spring Boot owns the domain model, business rules, persistence, authentication/authorization decisions, and public REST API. Use Next.js Route Handlers only when a thin backend-for-frontend layer is genuinely useful for session handling, proxying, or UI-specific response composition. Do not duplicate core business logic in Next.js.
 - **NestJS:** Not part of the planned stack. Do not add a parallel NestJS backend beside Spring Boot. Introduce NestJS only after an ADR proves a distinct independently deployable TypeScript service is necessary, or if the project explicitly replaces Spring Boot—which would conflict with the current Java/Oracle portfolio objective.
-- **Database:** Oracle Database for relational data first; add Oracle AI Vector Search in Phase 2. Select and document one supported database version instead of mixing version labels.
-- **Database migrations:** Flyway or Liquibase; select one and use it consistently.
+- **Database:** Oracle AI Database Free 26ai for relational data, with local and CI image `gvenzl/oracle-free:23.26.4-slim-faststart`. Add Vector Search only in Phase 2. See ADR 0003.
+- **Database migrations:** Flyway. Applied migrations are immutable; add numbered migrations for schema changes.
 - **API documentation:** OpenAPI/Swagger.
 - **AI/ML:** Python service only when Phase 2 or Phase 3 requires it; do not replace the Java core backend.
 - **Local environment:** Docker Compose.
@@ -234,7 +234,7 @@ A task is complete only when:
 
 ## Immediate Next Milestone
 
-The next implementation milestone is durable Oracle persistence with versioned migrations. Keep the Java incident domain and the Go probe collector independent. Do not claim the in-memory stores provide durable idempotency or event history.
+The next implementation milestone is incident listing and lifecycle transitions with resolution notes. Keep the Java incident domain and the Go probe collector independent. Preserve transactional idempotency and Flyway migration history. Runtime persistence is Oracle; H2 and in-memory fixtures exist only for tests. See ADR 0003 and docs/oracle-persistence.md.
 
 ## Code Review Rules
 

@@ -1,6 +1,6 @@
 # Project context: collector delivery
 
-This note records the current implementation and the delivery improvement made on 2026-11-29. It is a snapshot of the code, not a description of planned features.
+This note records the collector delivery improvement made on 2026-11-29. It is a historical snapshot. Backend storage was subsequently replaced by Oracle; see [the 2026-12-05 persistence context](oracle-persistence.md) for the current architecture.
 
 ## Current architecture
 

@@ -18,4 +18,4 @@ The initial configuration format is strict JSON from the Go standard library. Th
 - The project has two independent builds and CI jobs.
 - The backend and collector must keep the versioned signal contract compatible.
 - No collector database access, AI logic, automatic resolution, broker, or Kubernetes operator.
-- The current in-memory backend cannot be horizontally scaled safely. Oracle persistence remains the next milestone.
+- At adoption, the in-memory backend could not coordinate multiple instances. [ADR 0003](0003-oracle-persistence.md) subsequently replaced those stores with Oracle transactions and database locking.
