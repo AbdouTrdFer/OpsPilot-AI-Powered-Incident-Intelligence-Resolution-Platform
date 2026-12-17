@@ -1,0 +1,41 @@
+package com.opspilot.analysis;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1")
+public class AnalysisController {
+
+	private final IncidentAnalysisService analyses;
+
+	public AnalysisController(IncidentAnalysisService analyses) {
+		this.analyses = analyses;
+	}
+
+	/** Runs a new analysis. Each call creates a new auditable record; earlier analyses are kept. */
+	@PostMapping("/incidents/{incidentId}/analyses")
+	public ResponseEntity<AnalysisResponse> analyze(@PathVariable UUID incidentId) {
+		AnalysisResponse response = AnalysisResponse.from(analyses.analyze(incidentId));
+		return ResponseEntity.created(URI.create("/api/v1/analyses/" + response.id())).body(response);
+	}
+
+	@GetMapping("/incidents/{incidentId}/analyses")
+	public List<AnalysisResponse> list(@PathVariable UUID incidentId) {
+		return analyses.list(incidentId).stream().map(AnalysisResponse::from).toList();
+	}
+
+	@GetMapping("/analyses/{analysisId}")
+	public AnalysisResponse get(@PathVariable UUID analysisId) {
+		return AnalysisResponse.from(analyses.get(analysisId));
+	}
+
+}

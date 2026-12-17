@@ -21,6 +21,16 @@ public class AnalysisExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problemDetail);
 	}
 
+	@ExceptionHandler(AnalysisNotFoundException.class)
+	public ResponseEntity<ProblemDetail> handleAnalysisNotFound(AnalysisNotFoundException exception) {
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+			HttpStatus.NOT_FOUND,
+			"No analysis exists with id " + exception.getAnalysisId());
+		problemDetail.setTitle("Analysis not found");
+		problemDetail.setProperty("analysisId", exception.getAnalysisId());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problemDetail);
+	}
+
 	@ExceptionHandler(InvalidAnalysisRequestException.class)
 	public ResponseEntity<ProblemDetail> handleInvalidRequest(InvalidAnalysisRequestException exception) {
 		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
