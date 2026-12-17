@@ -102,9 +102,11 @@ jobs:
         run: |
           npm ci
           npm run build
-          nohup npm start > frontend.log 2>&1 &
+          # Run the standalone server exactly as the container image does (Dockerfile).
+          cp -r .next/static .next/standalone/.next/
+          PORT=3000 nohup node .next/standalone/server.js > frontend.log 2>&1 &
           # A second instance with an unreachable API, for the outage checks.
-          OPSPILOT_API_URL=http://127.0.0.1:9 PORT=3001 nohup npm start > frontend-offline.log 2>&1 &
+          OPSPILOT_API_URL=http://127.0.0.1:9 PORT=3001 nohup node .next/standalone/server.js > frontend-offline.log 2>&1 &
           for attempt in $(seq 1 30); do
             curl -sf -o /dev/null http://localhost:3000 && curl -sf -o /dev/null http://localhost:3001 && exit 0
             sleep 2

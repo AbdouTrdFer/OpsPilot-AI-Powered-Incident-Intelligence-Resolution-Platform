@@ -22,6 +22,15 @@ const currentTitle = `Checkout errors: database connection pool timeouts (${suff
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } });
 const step = (name) => console.log(`✓ ${name}`);
+
+// A page can pass every functional check while its CSS or JS fails to load (for example, a server
+// still running an older build). Record every failed static asset and fail the run on any.
+const brokenAssets = [];
+page.on("response", (response) => {
+  if (response.url().includes("/_next/static/") && response.status() >= 400) {
+    brokenAssets.push(`${response.status()} ${response.url()}`);
+  }
+});
 const shot = async (name) => {
   if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/${name}.png`, fullPage: true });
 };
@@ -32,6 +41,8 @@ try {
   await page.getByLabel("Description").fill("Customer checkout and payment orchestration");
   await page.getByRole("button", { name: "Register" }).click();
   await page.getByText(serviceName).first().waitFor();
+  const styled = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  if (styled === "rgba(0, 0, 0, 0)" || styled === "transparent") throw new Error("stylesheet not applied");
   step("register service");
 
   await page.goto(`${baseUrl}/runbooks`);
@@ -112,6 +123,9 @@ try {
   await page.getByRole("link", { name: currentTitle }).waitFor();
   step("filter incident list");
   await shot("incidents");
+
+  if (brokenAssets.length) throw new Error(`static assets failed to load:\n  ${brokenAssets.join("\n  ")}`);
+  step("all static assets loaded");
 
   console.log("Smoke test passed.");
 } catch (error) {
