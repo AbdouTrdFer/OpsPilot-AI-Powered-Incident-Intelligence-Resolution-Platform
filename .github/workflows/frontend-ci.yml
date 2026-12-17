@@ -1,0 +1,143 @@
+name: Frontend CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  verify:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Build dashboard container
+        run: docker build --tag opspilot-dashboard:ci .
+
+  e2e:
+    name: End-to-end smoke test
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Start backend (rule-based analysis, no API key)
+        working-directory: backend
+        run: |
+          chmod +x ./mvnw
+          # Retry the Maven distribution download; the host occasionally drops connections.
+          for attempt in 1 2 3 4; do
+            ./mvnw --batch-mode --version && break
+            [ "$attempt" = 4 ] && exit 1
+            sleep $((attempt * 10))
+          done
+          ./mvnw --batch-mode --no-transfer-progress -DskipTests package
+          nohup java -jar target/opspilot-backend-*.jar > backend.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -sf http://localhost:8080/actuator/health && exit 0
+            sleep 2
+          done
+          cat backend.log
+          exit 1
+
+      - name: Build and start dashboard
+        env:
+          OPSPILOT_API_URL: http://localhost:8080
+        run: |
+          npm ci
+          npm run build
+          # Run the standalone server exactly as the container image does (Dockerfile).
+          cp -r .next/static .next/standalone/.next/
+          PORT=3000 nohup node .next/standalone/server.js > frontend.log 2>&1 &
+          # A second instance with an unreachable API, for the outage checks.
+          OPSPILOT_API_URL=http://127.0.0.1:9 PORT=3001 nohup node .next/standalone/server.js > frontend-offline.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            curl -sf -o /dev/null http://localhost:3000 && curl -sf -o /dev/null http://localhost:3001 && exit 0
+            sleep 2
+          done
+          cat frontend.log frontend-offline.log
+          exit 1
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run smoke test
+        run: |
+          mkdir -p e2e-artifacts
+          npm run e2e -- http://localhost:3000 e2e-artifacts
+
+      - name: Run edge-case checks
+        run: npm run e2e:edge -- http://localhost:3000 http://localhost:8080 http://localhost:3001
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: |
+            frontend/e2e-artifacts
+            frontend/frontend.log
+            frontend/frontend-offline.log
+            backend/backend.log
+          if-no-files-found: ignore
