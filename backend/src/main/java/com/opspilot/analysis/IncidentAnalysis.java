@@ -9,7 +9,8 @@ import java.util.UUID;
  * Auditable record of one analysis run.
  *
  * <p>It stores which provider, model, and prompt version produced the result, which context items
- * were offered, whether a fallback happened and why, latency, token usage, and engineer feedback.
+ * were offered, which guardrail adjustments were applied, whether a fallback happened and why,
+ * latency, token usage, and engineer feedback.
  * It never stores credentials.
  */
 public record IncidentAnalysis(
@@ -24,6 +25,7 @@ public record IncidentAnalysis(
 		List<Hypothesis> hypotheses,
 		List<RecommendedStep> nextSteps,
 		List<CitedSource> sources,
+		List<String> guardrailAdjustments,
 		long latencyMillis,
 		TokenUsage tokenUsage,
 		Instant createdAt,
@@ -44,11 +46,12 @@ public record IncidentAnalysis(
 		hypotheses = List.copyOf(hypotheses);
 		nextSteps = List.copyOf(nextSteps);
 		sources = List.copyOf(sources);
+		guardrailAdjustments = guardrailAdjustments == null ? List.of() : List.copyOf(guardrailAdjustments);
 	}
 
 	public IncidentAnalysis withFeedback(AnalysisFeedback newFeedback) {
 		return new IncidentAnalysis(id, incidentId, provider, model, promptVersion, outcome, fallbackReason, summary,
-			hypotheses, nextSteps, sources, latencyMillis, tokenUsage, createdAt, newFeedback);
+			hypotheses, nextSteps, sources, guardrailAdjustments, latencyMillis, tokenUsage, createdAt, newFeedback);
 	}
 
 }

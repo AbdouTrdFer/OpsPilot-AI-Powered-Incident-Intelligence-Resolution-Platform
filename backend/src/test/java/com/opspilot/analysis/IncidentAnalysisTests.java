@@ -53,7 +53,7 @@ class IncidentAnalysisTests {
 			AnalysisOutcome.GENERATED, null, "summary",
 			List.of(new Hypothesis("Connection leak", 0.4, "pool exhausted", List.of("E1"))),
 			List.of(new RecommendedStep("Check pool metrics", "confirm saturation", List.of("E1"))),
-			List.of(), 5, TokenUsage.NONE, createdAt, null);
+			List.of(), List.of(), 5, TokenUsage.NONE, createdAt, null);
 	}
 
 }
