@@ -5,6 +5,15 @@ services:
     image: opspilot-backend:local
     ports:
       - "8080:8080"
+    environment:
+      OPSPILOT_AI_PROVIDER: ${OPSPILOT_AI_PROVIDER:-none}
+      # Passed through from your shell or .env; never written into the image.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPSPILOT_AI_MODEL: ${OPSPILOT_AI_MODEL:-claude-opus-5-5}
+      OPSPILOT_AI_EFFORT: ${OPSPILOT_AI_EFFORT:-high}
+      OPSPILOT_AI_TIMEOUT: ${OPSPILOT_AI_TIMEOUT:-90s}
+      OPSPILOT_API_DOCS_ENABLED: ${OPSPILOT_API_DOCS_ENABLED:-true}
+      OPSPILOT_CORS_ALLOWED_ORIGINS: ${OPSPILOT_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
     read_only: true
     tmpfs:
       - /tmp
