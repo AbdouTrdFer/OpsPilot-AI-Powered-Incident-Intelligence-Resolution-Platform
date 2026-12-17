@@ -25,6 +25,12 @@ public class AnalysisController {
 		this.analyses = analyses;
 	}
 
+	/** Reports which generator is active so clients can label AI assistance correctly. */
+	@GetMapping("/analysis/status")
+	public AnalysisStatusResponse status() {
+		return analyses.status();
+	}
+
 	/** Runs a new analysis. Each call creates a new auditable record; earlier analyses are kept. */
 	@PostMapping("/incidents/{incidentId}/analyses")
 	public ResponseEntity<AnalysisResponse> analyze(@PathVariable UUID incidentId) {

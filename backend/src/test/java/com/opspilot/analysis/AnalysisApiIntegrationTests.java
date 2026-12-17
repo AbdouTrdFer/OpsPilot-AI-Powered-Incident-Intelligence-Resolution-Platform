@@ -79,6 +79,16 @@ class AnalysisApiIntegrationTests {
 	}
 
 	@Test
+	void reportsRuleBasedStatusWhenNoProviderIsConfigured() {
+		JsonNode status = api.json(api.get("/api/v1/analysis/status"));
+
+		assertThat(status.get("provider").asString()).isEqualTo("rule-based");
+		assertThat(status.get("aiEnabled").asBoolean()).isFalse();
+		assertThat(status.get("promptVersion").asString()).isEqualTo("rules-v1");
+		assertThat(status.get("fallbackProvider").asString()).isEqualTo("rule-based");
+	}
+
+	@Test
 	void returnsNotFoundForUnknownIncidentOrAnalysis() {
 		assertThat(api.post("/api/v1/incidents/" + UUID.randomUUID() + "/analyses", "").statusCode()).isEqualTo(404);
 		HttpResponse<String> missing = api.get("/api/v1/analyses/" + UUID.randomUUID());

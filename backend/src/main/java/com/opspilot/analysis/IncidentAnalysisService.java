@@ -57,6 +57,15 @@ public class IncidentAnalysisService {
 		return primaryGenerator.provider();
 	}
 
+	public AnalysisStatusResponse status() {
+		return new AnalysisStatusResponse(
+			primaryGenerator.provider(),
+			primaryGenerator.model(),
+			primaryGenerator.promptVersion(),
+			primaryGenerator != fallbackGenerator,
+			fallbackGenerator.provider());
+	}
+
 	public IncidentAnalysis analyze(UUID incidentId) {
 		AnalysisContext context = contextAssembler.assemble(incidentId);
 		long started = System.nanoTime();
