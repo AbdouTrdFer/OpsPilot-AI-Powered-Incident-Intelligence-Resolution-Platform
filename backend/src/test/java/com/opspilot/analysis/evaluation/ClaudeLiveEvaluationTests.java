@@ -14,7 +14,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 /**
  * Live evaluation of Claude on the labelled scenarios. Disabled unless {@code OPSPILOT_LLM_EVAL=true}
- * because it calls the real Anthropic API (about ten requests) and is billed to the configured key.
+ * because it calls the real Anthropic API (about eleven requests) and is billed to the configured key.
  *
  * <pre>
  * OPSPILOT_LLM_EVAL=true ANTHROPIC_API_KEY=... ./mvnw -Dtest=ClaudeLiveEvaluationTests test

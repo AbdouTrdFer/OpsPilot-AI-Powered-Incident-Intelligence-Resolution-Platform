@@ -119,6 +119,25 @@
       ]
     },
     {
+      "id": "gc-pressure",
+      "title": "Search latency spike",
+      "description": "p95 search latency above 6s",
+      "evidence": [
+        {
+          "type": "METRIC",
+          "source": "prometheus",
+          "content": "jvm_gc_pause_seconds p99 = 2.4s, old gen 97% after collection",
+          "minutesBefore": 8
+        }
+      ],
+      "expected": "memory",
+      "aliases": [
+        "heap",
+        "garbage collection",
+        "gc"
+      ]
+    },
+    {
       "id": "dns",
       "title": "Notification worker cannot send emails",
       "description": "Email queue growing",

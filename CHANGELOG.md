@@ -19,7 +19,7 @@ The project uses Semantic Versioning. While the major version is zero, minor rel
 - prompt-injection defences: untrusted incident text is escaped and delimited, the versioned system prompt treats it as data;
 - concurrency bulkhead for model calls, Micrometer meters for runs, latency, tokens and feedback;
 - responder feedback on analyses (`ACCEPTED`, `PARTIALLY_HELPFUL`, `REJECTED`) recorded on the timeline;
-- offline evaluation harness with 10 labelled scenarios gating CI, plus an opt-in live Claude evaluation;
+- offline evaluation harness with 11 labelled scenarios gating CI, plus an opt-in live Claude evaluation;
 - ADR 0002 and `docs/architecture/ai-analysis.md`.
 
 #### Dashboard

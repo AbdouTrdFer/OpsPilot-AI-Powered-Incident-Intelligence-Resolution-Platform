@@ -34,7 +34,8 @@ public class RuleBasedHypothesisGenerator implements HypothesisGenerator {
 			List.of("connection pool", "pool exhausted", "hikari", "too many connections", "connection leak"),
 			"Inspect active versus maximum pool connections and look for long-running or leaked connections"),
 		new FailureSignature("Memory exhaustion in the affected service",
-			List.of("outofmemory", "out of memory", "oomkilled", "heap space", "memory limit"),
+			List.of("outofmemory", "out of memory", "oomkilled", "heap space", "memory limit",
+				"gc overhead", "gc pause", "gc_pause", "garbage collection pause"),
 			"Check container memory usage, recent heap dumps, and OOM kill events"),
 		new FailureSignature("Disk space exhaustion",
 			List.of("disk full", "no space left", "disk pressure", "volume full"),
@@ -52,7 +53,8 @@ public class RuleBasedHypothesisGenerator implements HypothesisGenerator {
 			List.of("429", "rate limit", "throttl", "quota exceeded"),
 			"Compare request volume with provider or gateway limits and check for retry storms"),
 		new FailureSignature("Crash-looping or repeatedly restarting workload",
-			List.of("crashloop", "back-off restarting", "restart count", "exit code 137"),
+			List.of("crashloop", "back-off restarting", "restart count", "exit code 137",
+				"container restarts", "pod restarts", "pods restarting", "restartcount"),
 			"Read the previous container logs and termination reason for the restarting pods"));
 
 	@Override

@@ -31,7 +31,7 @@ node scripts/seed-demo.mjs
 | --- | --- | --- | --- |
 | Backend unit tests | Domain rules (lifecycle, runbooks, evidence), retrieval math, guardrails, prompt escaping, parsing of model output | `backend/src/test/java/**/*Tests.java` | yes |
 | Backend integration tests | The real HTTP API on a random port: status codes, problem details, validation, CORS, OpenAPI, wiring of the Claude provider against a local stub server | `*IntegrationTests.java` | yes |
-| AI evaluation (offline) | Top-1/top-3 hypothesis accuracy, citation validity and prompt-injection resistance on 10 labelled scenarios; fails below thresholds | `analysis/evaluation/RuleBasedEvaluationTests` | yes |
+| AI evaluation (offline) | Top-1/top-3 hypothesis accuracy, citation validity and prompt-injection resistance on 11 labelled scenarios; fails below thresholds | `analysis/evaluation/RuleBasedEvaluationTests` | yes |
 | AI evaluation (live) | The same scenarios against Claude | `ClaudeLiveEvaluationTests`, needs `OPSPILOT_LLM_EVAL=true` and credentials | no (paid) |
 | Coverage gate | ≥ 90% line and ≥ 80% branch coverage | JaCoCo in `./mvnw verify` | yes |
 | Frontend unit tests | API client, form parsers, formatting | `frontend/src/lib/*.test.ts` (vitest) | yes |

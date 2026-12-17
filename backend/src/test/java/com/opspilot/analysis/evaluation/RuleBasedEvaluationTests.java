@@ -16,7 +16,7 @@ class RuleBasedEvaluationTests {
 		AnalysisEvaluationHarness.Report report = AnalysisEvaluationHarness.evaluate(RuleBasedHypothesisGenerator::new);
 		System.out.println(report.render());
 
-		assertThat(report.results()).hasSize(10);
+		assertThat(report.results()).hasSize(11);
 		assertThat(report.top3Recall()).as("top-3 recall").isGreaterThanOrEqualTo(0.9);
 		assertThat(report.top1Accuracy()).as("top-1 accuracy").isGreaterThanOrEqualTo(0.7);
 		assertThat(report.citationValidity()).as("citation validity").isEqualTo(1.0);

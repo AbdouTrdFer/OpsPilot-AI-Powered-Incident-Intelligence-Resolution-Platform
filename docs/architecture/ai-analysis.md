@@ -158,7 +158,7 @@ Every analysis also appears on the incident timeline as `ANALYSIS_GENERATED`, an
 ## Evaluation
 
 [`incident-scenarios.json`](../../backend/src/test/resources/evaluation/incident-scenarios.json)
-holds ten labelled scenarios. `AnalysisEvaluationHarness` runs each one through the real pipeline
+holds eleven labelled scenarios. `AnalysisEvaluationHarness` runs each one through the real pipeline
 in an isolated in-memory application and reports top-1 accuracy, top-3 recall, citation validity,
 injection resistance, and hallucinated citations removed by guardrails.
 

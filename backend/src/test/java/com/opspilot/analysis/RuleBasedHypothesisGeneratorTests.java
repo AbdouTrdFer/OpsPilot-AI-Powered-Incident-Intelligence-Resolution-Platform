@@ -54,6 +54,28 @@ class RuleBasedHypothesisGeneratorTests {
 	}
 
 	@Test
+	void recognisesGcPausesAndPodRestartsInMetricNames() {
+		AnalysisContext context = context("Search latency spike", null,
+			source("E1", SourceKind.EVIDENCE, "METRIC from prometheus",
+				"jvm_gc_pause_seconds p99 = 2.4s; container restarts = 7 in 15m", DETECTED, null));
+
+		List<Hypothesis> hypotheses = generator.generate(context).draft().hypotheses();
+
+		assertThat(hypotheses).extracting(Hypothesis::statement)
+			.contains("Memory exhaustion in the affected service", "Crash-looping or repeatedly restarting workload");
+		assertThat(hypotheses).allSatisfy(h -> assertThat(h.citations()).containsExactly("E1"));
+	}
+
+	@Test
+	void aRoutineRestartNoteIsNotMistakenForCrashLooping() {
+		AnalysisContext context = context("Checkout slow", null,
+			source("N1", SourceKind.NOTE, "Note", "We restarted the service once to pick up the new config", DETECTED, null));
+
+		assertThat(generator.generate(context).draft().hypotheses())
+			.noneMatch(h -> h.statement().contains("Crash-looping"));
+	}
+
+	@Test
 	void signatureOnlyInDescriptionHasLowConfidenceAndNoCitations() {
 		AnalysisContext context = context("Public API down", "Clients report TLS handshake failures");
 
