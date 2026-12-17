@@ -42,3 +42,5 @@ next-env.d.ts
 
 # e2e smoke test failure screenshot
 smoke-failure.png
+e2e-artifacts/
+frontend.log
