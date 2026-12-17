@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "node e2e/smoke.mjs",
-    "e2e:edge": "node e2e/edge-cases.mjs"
+    "e2e:edge": "node e2e/edge-cases.mjs",
+    "demo": "node e2e/demo.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

@@ -76,8 +76,17 @@ async function caption(step, title, text, hold = 4200) {
   await pause(hold);
 }
 
+// Scroll so the element sits near the top, leaving the bottom of the screen to the caption.
+async function reveal(locator) {
+  await locator.evaluate((el) => {
+    const top = el.getBoundingClientRect().top + window.scrollY - 90;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  });
+  await pause(700);
+}
+
 async function highlight(locator, hold = 0) {
-  await locator.scrollIntoViewIfNeeded();
+  await reveal(locator);
   await ensureOverlay();
   const box = await locator.boundingBox();
   await page.evaluate((box) => {
@@ -103,7 +112,11 @@ async function clearHighlight() {
 }
 
 async function pointAt(locator) {
-  await locator.scrollIntoViewIfNeeded();
+  const visible = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 60 && r.bottom <= window.innerHeight - 170;
+  });
+  if (!visible) await reveal(locator);
   await ensureOverlay();
   const box = await locator.boundingBox();
   const x = box.x + box.width / 2;

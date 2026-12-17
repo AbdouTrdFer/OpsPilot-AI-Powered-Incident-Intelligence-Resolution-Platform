@@ -7,7 +7,9 @@ software teams. Responders record incidents, evidence and notes; OpsPilot finds 
 incidents and matching runbooks, and asks Claude for **evidence-grounded hypotheses** that cite
 their sources and always stay suggestions for a human to validate.
 
-![Incident page with AI analysis, similar incidents and runbook recommendations](docs/images/dashboard-incident-analysis.png)
+[![Incident page with AI analysis, similar incidents and runbook recommendations](docs/images/dashboard-incident-analysis.png)](docs/demo/README.md)
+
+**▶ [Watch the 2-minute product demo](docs/demo/opspilot-demo.mp4)** · [scenes and narration](docs/demo/README.md)
 
 ## What works today
 
