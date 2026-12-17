@@ -1,4 +1,4 @@
-FROM eclipse-temurin:17-jdk-jammy AS build
+FROM eclipse-temurin:22-jdk-jammy AS build
 
 WORKDIR /workspace
 
@@ -9,7 +9,7 @@ RUN chmod +x mvnw && ./mvnw --batch-mode --no-transfer-progress dependency:go-of
 COPY src/ src/
 RUN ./mvnw --batch-mode --no-transfer-progress -DskipTests package
 
-FROM eclipse-temurin:17-jre-jammy
+FROM eclipse-temurin:22-jre-jammy
 
 RUN groupadd --system opspilot \
     && useradd --system --gid opspilot --home-dir /app --shell /usr/sbin/nologin opspilot
