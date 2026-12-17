@@ -22,3 +22,31 @@ services:
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
+    healthcheck:
+      # The JRE image has no curl; bash's /dev/tcp is enough for a health probe.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  dashboard:
+    build:
+      context: ./frontend
+    image: opspilot-dashboard:local
+    ports:
+      - "3000:3000"
+    environment:
+      # Server-side only: the browser never calls the API directly.
+      OPSPILOT_API_URL: http://backend:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
