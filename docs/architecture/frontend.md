@@ -2,6 +2,8 @@
 
 The dashboard (`frontend/`) is a Next.js 16 App Router application written in TypeScript with
 Tailwind CSS 4. It is a thin, server-rendered client of the OpsPilot API.
+The decision to keep all data access on the server is recorded in
+[ADR 0003](../adr/0003-server-side-dashboard-data-access.md).
 
 ## Principles
 
