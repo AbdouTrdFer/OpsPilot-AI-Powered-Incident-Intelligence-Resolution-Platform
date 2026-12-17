@@ -85,7 +85,7 @@ public class IncidentAnalysisService {
 			UUID.randomUUID(),
 			incidentId,
 			usedGenerator.provider(),
-			usedGenerator.model(),
+			result.servedModel() != null ? result.servedModel() : usedGenerator.model(),
 			usedGenerator.promptVersion(),
 			outcome,
 			fallbackReason,
