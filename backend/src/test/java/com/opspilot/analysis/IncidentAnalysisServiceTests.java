@@ -11,6 +11,7 @@ import com.opspilot.incident.EvidenceType;
 import com.opspilot.incident.Incident;
 import com.opspilot.incident.IncidentNotFoundException;
 import com.opspilot.incident.IncidentSeverity;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
 class IncidentAnalysisServiceTests {
@@ -18,6 +19,7 @@ class IncidentAnalysisServiceTests {
 	private final AnalysisFixtures fixtures = new AnalysisFixtures();
 	private final InMemoryAnalysisRepository repository = new InMemoryAnalysisRepository();
 	private final RuleBasedHypothesisGenerator ruleBased = new RuleBasedHypothesisGenerator();
+	private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
 	@Test
 	void usesRuleBasedGeneratorWhenNoProviderIsConfigured() {
@@ -95,6 +97,31 @@ class IncidentAnalysisServiceTests {
 	}
 
 	@Test
+	void recordsRunTokenAndFeedbackMetrics() {
+		HypothesisGenerator provider = stub("stub-llm", context -> new GenerationResult(
+			new AnalysisDraft("s", List.of(new Hypothesis("Leak", 0.5, "", List.of("E1"))), List.of()),
+			new TokenUsage(100, 20)));
+		HypothesisGenerator failing = stub("stub-llm", context -> {
+			throw new AnalysisGenerationException("down");
+		});
+
+		IncidentAnalysis generated = service(List.of(provider, ruleBased)).analyze(incidentWithEvidence().id());
+		service(List.of(failing, ruleBased)).analyze(incidentWithEvidence().id());
+		service(List.of(provider, ruleBased)).recordFeedback(generated.id(), FeedbackVerdict.ACCEPTED, null);
+
+		assertThat(meterRegistry.get("opspilot.analysis.runs").tags("provider", "stub-llm", "outcome", "generated")
+			.counter().count()).isEqualTo(1.0);
+		assertThat(meterRegistry.get("opspilot.analysis.runs").tags("provider", "rule-based", "outcome", "fallback")
+			.counter().count()).isEqualTo(1.0);
+		assertThat(meterRegistry.get("opspilot.analysis.tokens").tags("direction", "input").counter().count())
+			.isEqualTo(100.0);
+		assertThat(meterRegistry.get("opspilot.analysis.latency").tags("provider", "stub-llm").timer().count())
+			.isEqualTo(1);
+		assertThat(meterRegistry.get("opspilot.analysis.feedback").tags("verdict", "accepted").counter().count())
+			.isEqualTo(1.0);
+	}
+
+	@Test
 	void listsAnalysesForExistingIncidentOnly() {
 		IncidentAnalysisService service = service(List.of(ruleBased));
 		Incident incident = incidentWithEvidence();
@@ -107,7 +134,7 @@ class IncidentAnalysisServiceTests {
 
 	private IncidentAnalysisService service(List<HypothesisGenerator> generators) {
 		return new IncidentAnalysisService(fixtures.assembler, generators, ruleBased, new AnalysisGuardrails(),
-			repository, fixtures.incidents);
+			repository, fixtures.incidents, new AnalysisMetrics(meterRegistry));
 	}
 
 	private Incident incidentWithEvidence() {

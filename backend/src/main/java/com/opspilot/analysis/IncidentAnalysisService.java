@@ -31,6 +31,7 @@ public class IncidentAnalysisService {
 	private final AnalysisGuardrails guardrails;
 	private final AnalysisRepository repository;
 	private final IncidentApplicationService incidents;
+	private final AnalysisMetrics metrics;
 
 	public IncidentAnalysisService(
 			AnalysisContextAssembler contextAssembler,
@@ -38,7 +39,8 @@ public class IncidentAnalysisService {
 			RuleBasedHypothesisGenerator fallbackGenerator,
 			AnalysisGuardrails guardrails,
 			AnalysisRepository repository,
-			IncidentApplicationService incidents) {
+			IncidentApplicationService incidents,
+			AnalysisMetrics metrics) {
 		this.contextAssembler = contextAssembler;
 		this.fallbackGenerator = fallbackGenerator;
 		this.primaryGenerator = generators.stream()
@@ -48,6 +50,7 @@ public class IncidentAnalysisService {
 		this.guardrails = guardrails;
 		this.repository = repository;
 		this.incidents = incidents;
+		this.metrics = metrics;
 	}
 
 	public String activeProvider() {
@@ -99,6 +102,7 @@ public class IncidentAnalysisService {
 			Instant.now(),
 			null);
 		IncidentAnalysis saved = repository.save(analysis);
+		metrics.recordRun(saved);
 		incidents.recordActivity(incidentId, IncidentEventType.ANALYSIS_GENERATED, timelineSummary(saved));
 		return saved;
 	}
@@ -128,6 +132,7 @@ public class IncidentAnalysisService {
 		String normalizedComment = comment == null || comment.isBlank() ? null : comment.strip();
 		IncidentAnalysis reviewed = repository.save(
 			analysis.withFeedback(new AnalysisFeedback(verdict, normalizedComment, Instant.now())));
+		metrics.recordFeedback(verdict);
 		incidents.recordActivity(analysis.incidentId(), IncidentEventType.ANALYSIS_REVIEWED,
 			"Analysis " + analysisId + " marked " + verdict
 				+ (normalizedComment == null ? "" : ": " + normalizedComment));
