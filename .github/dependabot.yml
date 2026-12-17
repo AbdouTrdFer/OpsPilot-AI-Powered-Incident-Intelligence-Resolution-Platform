@@ -22,6 +22,14 @@ updates:
         patterns: ["next", "react", "react-dom", "@types/react", "@types/react-dom", "eslint-config-next"]
       npm-minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # @types/node follows the Node.js major the dashboard runs on (Dockerfile and CI); move both
+      # together when changing the runtime.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 is rejected by eslint-config-next 16.5 (peer range); revisit when Next supports it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -32,3 +40,12 @@ updates:
     directories: ["/backend", "/frontend"]
     schedule:
       interval: monthly
+    ignore:
+      # Runtime majors are deliberate changes, not routine updates. Dependabot proposes the highest
+      # tag with the same suffix, which for eclipse-temurin *-jre-jammy is the non-LTS, end-of-life
+      # Java 22. Move Java (pom.xml, CI, image) and Node.js (CI, image, @types/node) together, to LTS
+      # releases only.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
