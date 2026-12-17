@@ -39,7 +39,9 @@ public class AiProviderConfiguration {
 
 	@Bean
 	HypothesisGenerator claudeHypothesisGenerator(AnthropicClient anthropicClient, AiProperties properties) {
-		return new ClaudeHypothesisGenerator(anthropicClient, properties.anthropic(), new AnalysisPrompt());
+		return new ConcurrencyLimitedGenerator(
+			new ClaudeHypothesisGenerator(anthropicClient, properties.anthropic(), new AnalysisPrompt()),
+			properties.anthropic().maxConcurrentRequests());
 	}
 
 }
