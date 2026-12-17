@@ -1,6 +1,7 @@
 package com.opspilot.servicecatalog;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -32,6 +33,13 @@ public class MonitoredServiceController {
 		return ResponseEntity
 			.created(URI.create("/api/v1/services/" + response.id()))
 			.body(response);
+	}
+
+	@GetMapping
+	public List<MonitoredServiceResponse> list() {
+		return applicationService.list().stream()
+			.map(MonitoredServiceResponse::from)
+			.toList();
 	}
 
 	@GetMapping("/{id}")

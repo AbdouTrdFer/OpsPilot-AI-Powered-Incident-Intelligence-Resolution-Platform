@@ -1,6 +1,7 @@
 package com.opspilot.servicecatalog;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -27,6 +28,10 @@ public class MonitoredServiceApplicationService {
 	public MonitoredService get(UUID id) {
 		return repository.findById(id)
 			.orElseThrow(() -> new MonitoredServiceNotFoundException(id));
+	}
+
+	public List<MonitoredService> list() {
+		return repository.findAll();
 	}
 
 	private String normalizeDescription(String description) {

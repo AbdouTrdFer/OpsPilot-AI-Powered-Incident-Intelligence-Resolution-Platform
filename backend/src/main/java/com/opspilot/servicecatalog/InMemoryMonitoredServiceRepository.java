@@ -1,5 +1,7 @@
 package com.opspilot.servicecatalog;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +23,14 @@ public class InMemoryMonitoredServiceRepository implements MonitoredServiceRepos
 	@Override
 	public Optional<MonitoredService> findById(UUID id) {
 		return Optional.ofNullable(services.get(id));
+	}
+
+	@Override
+	public List<MonitoredService> findAll() {
+		return services.values().stream()
+			.sorted(Comparator.comparing(MonitoredService::name, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(MonitoredService::createdAt))
+			.toList();
 	}
 
 }

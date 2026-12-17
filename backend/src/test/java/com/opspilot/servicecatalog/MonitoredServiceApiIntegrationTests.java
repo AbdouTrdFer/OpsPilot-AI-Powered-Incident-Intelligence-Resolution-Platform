@@ -62,6 +62,24 @@ class MonitoredServiceApiIntegrationTests {
 	}
 
 	@Test
+	void listsRegisteredServicesAlphabetically() throws Exception {
+		MonitoredServiceApiResponse zeta = registerService("Zeta Listing Service", "Listing check");
+		MonitoredServiceApiResponse alpha = registerService("alpha Listing Service", "Listing check");
+
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/services"))
+			.header("Accept", "application/json")
+			.GET()
+			.build();
+		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		MonitoredServiceApiResponse[] services = objectMapper.readValue(
+			response.body(), MonitoredServiceApiResponse[].class);
+		assertThat(services).extracting(MonitoredServiceApiResponse::id)
+			.containsSubsequence(alpha.id(), zeta.id());
+	}
+
+	@Test
 	void rejectsBlankName() throws Exception {
 		HttpResponse<String> response = postService("""
 			{
