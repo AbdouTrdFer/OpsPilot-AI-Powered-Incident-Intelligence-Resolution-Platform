@@ -47,6 +47,7 @@ details stay on the server. Details:
 - [docs/architecture/frontend.md](docs/architecture/frontend.md) — dashboard structure and data flow
 - [docs/api-reference.md](docs/api-reference.md) — every endpoint, conventions and a curl walkthrough
 - [docs/adr](docs/adr) — architecture decision records
+- [docs/review-guide.md](docs/review-guide.md) — how to review the AI intelligence and dashboard work, what was and was not verified
 
 ## Quick start
 
