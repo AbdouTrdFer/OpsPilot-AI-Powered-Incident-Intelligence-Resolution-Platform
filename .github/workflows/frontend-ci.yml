@@ -103,11 +103,13 @@ jobs:
           npm ci
           npm run build
           nohup npm start > frontend.log 2>&1 &
+          # A second instance with an unreachable API, for the outage checks.
+          OPSPILOT_API_URL=http://127.0.0.1:9 PORT=3001 nohup npm start > frontend-offline.log 2>&1 &
           for attempt in $(seq 1 30); do
-            curl -sf -o /dev/null http://localhost:3000 && exit 0
+            curl -sf -o /dev/null http://localhost:3000 && curl -sf -o /dev/null http://localhost:3001 && exit 0
             sleep 2
           done
-          cat frontend.log
+          cat frontend.log frontend-offline.log
           exit 1
 
       - name: Install Playwright Chromium
@@ -120,6 +122,9 @@ jobs:
           mkdir -p e2e-artifacts
           npm run e2e -- http://localhost:3000 e2e-artifacts
 
+      - name: Run edge-case checks
+        run: npm run e2e:edge -- http://localhost:3000 http://localhost:8080 http://localhost:3001
+
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -128,5 +133,6 @@ jobs:
           path: |
             frontend/e2e-artifacts
             frontend/frontend.log
+            frontend/frontend-offline.log
             backend/backend.log
           if-no-files-found: ignore
