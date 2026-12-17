@@ -119,6 +119,18 @@ public class IncidentApplicationService {
 		return evidenceRepository.findByIncidentId(incidentId);
 	}
 
+	/**
+	 * Records activity from another module (such as AI analysis) on the incident timeline without
+	 * changing the incident's status.
+	 */
+	public IncidentEvent recordActivity(UUID incidentId, IncidentEventType type, String summary) {
+		if (type == IncidentEventType.CREATED || type == IncidentEventType.STATUS_CHANGED) {
+			throw new IllegalArgumentException("lifecycle events are recorded by lifecycle operations only");
+		}
+		Incident incident = get(incidentId);
+		return recordEvent(incident, type, incident.status(), incident.status(), summary, Instant.now());
+	}
+
 	public List<IncidentEvent> listEvents(UUID incidentId) {
 		get(incidentId);
 		return incidentEventRepository.findByIncidentId(incidentId);
