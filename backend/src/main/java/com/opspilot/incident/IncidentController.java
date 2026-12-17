@@ -82,6 +82,16 @@ public class IncidentController {
 			request.resolutionSummary()));
 	}
 
+	@PostMapping("/{id}/notes")
+	public ResponseEntity<IncidentEventResponse> addNote(
+			@PathVariable UUID id,
+			@Valid @RequestBody AddIncidentNoteRequest request) {
+		IncidentEventResponse response = IncidentEventResponse.from(applicationService.addNote(id, request.note()));
+		return ResponseEntity
+			.created(URI.create("/api/v1/incidents/" + id + "/events"))
+			.body(response);
+	}
+
 	@GetMapping("/{id}/events")
 	public List<IncidentEventResponse> listEvents(@PathVariable UUID id) {
 		return applicationService.listEvents(id).stream()

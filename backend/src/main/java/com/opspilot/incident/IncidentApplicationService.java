@@ -73,19 +73,36 @@ public class IncidentApplicationService {
 		return saved;
 	}
 
+	/**
+	 * Appends a free-text investigation note to the incident timeline.
+	 *
+	 * <p>Notes are allowed in every status, including after resolution, so engineers can capture
+	 * post-incident learning without reopening the incident.
+	 */
+	public IncidentEvent addNote(UUID incidentId, String note) {
+		Incident incident = get(incidentId);
+		return recordEvent(
+			incident,
+			IncidentEventType.NOTE_ADDED,
+			incident.status(),
+			incident.status(),
+			note.trim(),
+			Instant.now());
+	}
+
 	public List<IncidentEvent> listEvents(UUID incidentId) {
 		get(incidentId);
 		return incidentEventRepository.findByIncidentId(incidentId);
 	}
 
-	private void recordEvent(
+	private IncidentEvent recordEvent(
 			Incident incident,
 			IncidentEventType type,
 			IncidentStatus previousStatus,
 			IncidentStatus currentStatus,
 			String summary,
 			Instant occurredAt) {
-		incidentEventRepository.save(new IncidentEvent(
+		return incidentEventRepository.save(new IncidentEvent(
 			UUID.randomUUID(),
 			incident.id(),
 			type,
