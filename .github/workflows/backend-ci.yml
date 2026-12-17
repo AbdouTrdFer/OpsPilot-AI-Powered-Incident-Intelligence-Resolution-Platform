@@ -39,6 +39,16 @@ jobs:
         working-directory: backend
         run: chmod +x ./mvnw
 
+      - name: Download Maven (retried; the download host occasionally drops connections)
+        working-directory: backend
+        run: |
+          for attempt in 1 2 3 4; do
+            ./mvnw --batch-mode --version && exit 0
+            echo "Maven download failed (attempt $attempt), retrying in $((attempt * 10))s"
+            sleep $((attempt * 10))
+          done
+          exit 1
+
       - name: Verify backend
         working-directory: backend
         run: ./mvnw --batch-mode --no-transfer-progress verify

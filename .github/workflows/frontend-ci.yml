@@ -81,6 +81,12 @@ jobs:
         working-directory: backend
         run: |
           chmod +x ./mvnw
+          # Retry the Maven distribution download; the host occasionally drops connections.
+          for attempt in 1 2 3 4; do
+            ./mvnw --batch-mode --version && break
+            [ "$attempt" = 4 ] && exit 1
+            sleep $((attempt * 10))
+          done
           ./mvnw --batch-mode --no-transfer-progress -DskipTests package
           nohup java -jar target/opspilot-backend-*.jar > backend.log 2>&1 &
           for attempt in $(seq 1 60); do
