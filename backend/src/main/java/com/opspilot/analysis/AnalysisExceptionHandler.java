@@ -5,6 +5,10 @@ import com.opspilot.incident.IncidentNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import java.util.stream.Collectors;
+
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -29,6 +33,25 @@ public class AnalysisExceptionHandler {
 		problemDetail.setTitle("Analysis not found");
 		problemDetail.setProperty("analysisId", exception.getAnalysisId());
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problemDetail);
+	}
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<ProblemDetail> handleInvalidBody(MethodArgumentNotValidException exception) {
+		String detail = exception.getBindingResult().getFieldErrors().stream()
+			.map(error -> error.getField() + ": " + error.getDefaultMessage())
+			.collect(Collectors.joining("; "));
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+		problemDetail.setTitle("Invalid analysis request");
+		return ResponseEntity.badRequest().body(problemDetail);
+	}
+
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public ResponseEntity<ProblemDetail> handleUnreadable(HttpMessageNotReadableException exception) {
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+			HttpStatus.BAD_REQUEST,
+			"Request body is malformed or contains an unsupported value");
+		problemDetail.setTitle("Invalid analysis request");
+		return ResponseEntity.badRequest().body(problemDetail);
 	}
 
 	@ExceptionHandler(InvalidAnalysisRequestException.class)

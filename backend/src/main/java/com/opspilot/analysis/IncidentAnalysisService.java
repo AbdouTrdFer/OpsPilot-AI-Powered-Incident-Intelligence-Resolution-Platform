@@ -119,6 +119,21 @@ public class IncidentAnalysisService {
 		return repository.findById(analysisId).orElseThrow(() -> new AnalysisNotFoundException(analysisId));
 	}
 
+	/**
+	 * Stores an engineer's verdict on an analysis. Submitting again replaces the previous verdict;
+	 * every submission is kept on the incident timeline.
+	 */
+	public IncidentAnalysis recordFeedback(UUID analysisId, FeedbackVerdict verdict, String comment) {
+		IncidentAnalysis analysis = get(analysisId);
+		String normalizedComment = comment == null || comment.isBlank() ? null : comment.strip();
+		IncidentAnalysis reviewed = repository.save(
+			analysis.withFeedback(new AnalysisFeedback(verdict, normalizedComment, Instant.now())));
+		incidents.recordActivity(analysis.incidentId(), IncidentEventType.ANALYSIS_REVIEWED,
+			"Analysis " + analysisId + " marked " + verdict
+				+ (normalizedComment == null ? "" : ": " + normalizedComment));
+		return reviewed;
+	}
+
 	static String safeReason(RuntimeException failure) {
 		if (failure instanceof AnalysisGenerationException && failure.getMessage() != null) {
 			return failure.getMessage();
