@@ -76,6 +76,10 @@ class AiProviderWiringIntegrationTests {
 		HttpResponse<String> response = api.post("/api/v1/incidents/" + incidentId + "/analyses", "");
 
 		assertThat(analyses.activeProvider()).isEqualTo("anthropic");
+		JsonNode status = api.json(api.get("/api/v1/analysis/status"));
+		assertThat(status.get("aiEnabled").asBoolean()).isTrue();
+		assertThat(status.get("model").asString()).isEqualTo("claude-opus-5-5");
+		assertThat(status.get("promptVersion").asString()).isEqualTo(AnalysisPrompt.VERSION);
 		assertThat(response.statusCode()).isEqualTo(201);
 		JsonNode analysis = api.json(response);
 		assertThat(analysis.get("provider").asString()).isEqualTo("anthropic");
