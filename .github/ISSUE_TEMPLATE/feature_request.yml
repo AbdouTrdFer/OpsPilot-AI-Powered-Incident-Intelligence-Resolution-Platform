@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose an improvement to OpsPilot
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Which responder workflow is slow, risky or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: ai
+    attributes:
+      label: AI considerations
+      description: If this touches analysis, how are claims grounded, reviewed and evaluated?
