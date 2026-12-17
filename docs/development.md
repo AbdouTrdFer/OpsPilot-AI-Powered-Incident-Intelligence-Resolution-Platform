@@ -7,7 +7,7 @@ How to work on OpsPilot and how a change is validated before it is merged.
 | Tool | Version | Notes |
 | --- | --- | --- |
 | Java | 17+ | CI uses Temurin 17; the Maven Wrapper downloads Maven |
-| Node.js | 20.9+ (22 in CI and the image) | dashboard and scripts |
+| Node.js | 20.9+ (26 LTS in CI and the image) | dashboard and scripts |
 | Docker + Compose | any recent | optional, for the full stack |
 | k6 | 1.x | optional, load tests |
 | Playwright | any recent, with Chromium | optional, end-to-end smoke test (`npm install --no-save playwright && npx playwright install chromium`) |

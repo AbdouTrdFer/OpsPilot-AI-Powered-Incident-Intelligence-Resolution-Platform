@@ -72,7 +72,7 @@ generic message.
 ## Build and deployment
 
 `next.config.ts` sets `output: "standalone"`. `frontend/Dockerfile` builds that bundle into a
-non-root `node:22-bookworm-slim` image; Compose runs it read-only with tmpfs for `/tmp` and
+non-root `node:26-bookworm-slim` image; Compose runs it read-only with tmpfs for `/tmp` and
 `.next/cache`, and starts it only after the backend healthcheck passes.
 
 ## Testing

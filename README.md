@@ -66,7 +66,7 @@ Dashboard: <http://localhost:3000> · API: <http://localhost:8080> · Swagger UI
 
 ### Without Docker
 
-Requirements: Java 17+, Node.js 20.9+ (22 recommended). No Maven installation is needed.
+Requirements: Java 17+, Node.js 20.9+ (26 LTS recommended). No Maven installation is needed.
 
 ```bash
 cd backend && ./mvnw spring-boot:run          # Windows: .\mvnw.cmd spring-boot:run
