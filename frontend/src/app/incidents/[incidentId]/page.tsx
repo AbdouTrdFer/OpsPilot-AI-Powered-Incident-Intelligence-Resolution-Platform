@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { addEvidenceAction, addNoteAction, transitionIncidentAction } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { AnalysisPanel } from "@/components/analysis-panel";
 import { ApiErrorNotice } from "@/components/api-error";
 import { SeverityBadge, StatusBadge } from "@/components/badges";
 import { Field, Select, TextArea, TextInput } from "@/components/fields";
+import { RelatedPanel } from "@/components/related-panel";
 import { Skeleton } from "@/components/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, humanize, nextStatus } from "@/lib/format";
@@ -81,6 +83,10 @@ async function IncidentDetail({ params }: { params: Promise<{ incidentId: string
             </div>
           )}
         </header>
+
+        <Suspense fallback={<Skeleton label="Loading analysis…" />}>
+          <AnalysisPanel incidentId={incident.id} />
+        </Suspense>
 
         <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
           <h2 className="font-semibold">Evidence ({evidence.length})</h2>
@@ -165,6 +171,9 @@ async function IncidentDetail({ params }: { params: Promise<{ incidentId: string
             </ActionForm>
           )}
         </section>
+        <Suspense fallback={<Skeleton label="Finding related knowledge…" />}>
+          <RelatedPanel incidentId={incident.id} />
+        </Suspense>
       </aside>
     </div>
   );
