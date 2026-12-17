@@ -45,7 +45,17 @@ AI output must be presented as a hypothesis, not guaranteed truth. Show confiden
 
 ## Current Repository State
 
-The repository is in its bootstrap/documentation stage. The README contains the product description and a target architecture poster. Do not claim that planned components are already implemented. Inspect the repository before every task and treat the codebase as the source of truth.
+The core incident workflow, the AI analysis slice and the dashboard are implemented; persistence and authentication are not. Inspect the repository before every task and treat the codebase as the source of truth. Do not claim that planned components are already implemented.
+
+Implemented:
+
+- `backend/` Spring Boot modular monolith with in-memory repositories: `servicecatalog`, `incident` (lifecycle, notes, evidence, timeline), `runbook`, and `analysis` (TF-IDF retrieval, context assembly, Claude generator via the Anthropic Java SDK, rule-based fallback, guardrails, feedback, metrics, evaluation harness).
+- `frontend/` Next.js dashboard that talks to the API only from the server.
+- Compose stack (backend + dashboard), CI for both apps with an end-to-end smoke test, JaCoCo coverage gate, k6 scenarios, demo seed script.
+
+Not implemented: Oracle persistence and migrations, authentication and roles, telemetry ingestion, embeddings/vector search, the investigation agent, OCI deployment. Storage is process-local, so only one backend replica is correct (ADR 0001).
+
+Key documents: `docs/architecture/ai-analysis.md`, `docs/architecture/frontend.md`, `docs/api-reference.md`, `docs/development.md`, `docs/adr/`.
 
 ## Architecture Strategy
 
@@ -155,15 +165,19 @@ Use simulated telemetry or well-documented sample incidents until the core workf
 Prefer the following simple monorepo structure unless the existing code requires something different:
 
 ```text
-backend/             Spring Boot modular backend
+backend/             Spring Boot modular backend (includes the AI analysis module)
 frontend/            Next.js, React, and TypeScript dashboard
-ai-service/          Python AI/ML service, introduced later
-infra/               Docker, observability, OCI, and Terraform assets
+load-tests/          k6 scenarios
+scripts/             developer utilities such as demo data seeding
+infra/               Docker, observability, OCI, and Terraform assets (introduced when needed)
 docs/
   adr/               Architecture Decision Records
   architecture/      Architecture and data-flow documentation
-  api/               API examples or generated documentation notes
+  api-reference.md   Endpoint reference and examples
+  development.md     Development and QA guide
 ```
+
+AI analysis lives in the backend `analysis` module. A separate Python `ai-service/` is only justified by an ADR, for example when model workloads need independent scaling or Python-only tooling.
 
 Do not create empty placeholder directories solely to make the repository appear larger.
 
@@ -232,15 +246,14 @@ A task is complete only when:
 
 ## Immediate Next Milestone
 
-The next implementation milestone after documentation is a minimal Spring Boot bootstrap that includes:
+Persistence is the next milestone because it unblocks horizontal scaling, durable audit history and authentication:
 
-- a reproducible build;
-- `/actuator/health` or an equivalent health endpoint;
-- one smoke test;
-- a project-appropriate `.gitignore`;
-- a GitHub Actions workflow that builds and tests the backend.
+- Oracle (or another relational database, decided in an ADR) behind the existing repository interfaces;
+- versioned migrations for services, incidents, events, evidence, runbooks and analyses;
+- integration tests against a real database (Testcontainers);
+- no change to the public API contract.
 
-Do not begin AI, RAG, microservices, or OCI implementation before the core incident vertical slice and its tests are working.
+After that: authentication and roles, then telemetry ingestion. Keep every AI change behind the evaluation harness (`docs/development.md`, "Changing the AI analysis").
 
 ## Code Review Rules
 
