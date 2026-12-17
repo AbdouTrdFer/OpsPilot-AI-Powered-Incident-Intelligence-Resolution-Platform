@@ -36,6 +36,8 @@ The project uses Semantic Versioning. While the major version is zero, minor rel
 - frontend CI (lint, typecheck, vitest, build) and a Playwright end-to-end smoke test against a real backend;
 - k6 scenario for retrieval and analysis that refuses to run against a paid provider without `ALLOW_LLM=true`;
 - demo seed script, Dependabot, pull request and issue templates;
+- Server Action unit tests, end-to-end edge-case checks (not-found, validation, stale-page conflicts, backend outage), a static-asset check in the smoke test, e2e against the standalone server and a dashboard image build in CI, and retries for the Maven download;
+- a captioned two-minute product demo video (`docs/demo/`);
 - API reference, dashboard architecture and development/QA guides.
 
 #### Incident management foundation

@@ -15,11 +15,12 @@ product:
   they rely on. Guardrails, prompt-injection escaping, a bulkhead, metrics, a human feedback loop
   and a deterministic rule-based fallback keep it safe and keep OpsPilot working without a model.
 - **Evaluation**: 11 labelled scenarios gate CI; a live Claude evaluation is opt-in.
-- **Dashboard**: a Next.js 16 app covering the whole responder flow.
+- **Dashboard**: a Next.js 16 app covering the whole responder flow, with a
+  [2-minute captioned demo video](demo/README.md).
 - **Quality and operations**: coverage gate, frontend CI with a browser end-to-end test, k6
   analysis scenario, containerized dashboard in Compose, Dependabot, templates, documentation.
 
-Size: 60 commits, about 175 files (a large share is `frontend/package-lock.json`).
+Size: 67 commits, about 175 files (a large share is `frontend/package-lock.json`).
 
 ## Suggested review order
 
@@ -51,11 +52,13 @@ Size: 60 commits, about 175 files (a large share is `frontend/package-lock.json`
 | `./mvnw verify` (every backend commit) | 135 tests pass, 1 skipped (live Claude evaluation); coverage 97.8% line, 85.4% branch |
 | Rule-based evaluation | 11/11 scenarios: top-1 1.00, top-3 1.00, citation validity 1.00, injection resistance 1.00 |
 | Claude integration | Request construction, structured output parsing, refusals, truncation, rate limits, auth and server errors tested against a local stub of the Messages API; Spring wiring tested end to end against the stub |
-| Frontend | ESLint, TypeScript, 22 vitest tests and production build pass |
-| End-to-end | Playwright smoke test (11 steps, register service → resolve incident) passes against a real backend, with both `next start` and the standalone server used by the image |
+| Frontend | ESLint, TypeScript, 31 vitest tests (including Server Actions; a deliberate mutation of the actions made 3 fail) and production build pass |
+| End-to-end | Playwright smoke test (register service → resolve incident, plus a check that every static asset loads) and 9 edge-case checks (not-found, validation, 409 on a stale page, invalid filters, backend outage) pass locally and in GitHub Actions, against the standalone server the image ships |
 | Load | k6 analysis scenario: 769 iterations, 0% failures, 100% checks, analysis p95 ≈ 3 ms, retrieval p95 ≈ 4 ms (rule-based, local) |
 | API reference | Behavioral claims checked against a running backend |
-| Compose | `docker compose config` valid; backend healthcheck command tested against a running backend |
+| Containers | Both images build in GitHub Actions; `docker compose config` valid; backend healthcheck command tested against a running backend |
+| CI | Backend CI and Frontend CI (verify + e2e) green on GitHub for the branch head |
+| Demo | `docs/demo/opspilot-demo.mp4` recorded from the running product; frames reviewed |
 
 ## Not verified
 
@@ -63,10 +66,8 @@ Size: 60 commits, about 175 files (a large share is `frontend/package-lock.json`
   Run the live evaluation once before relying on Claude output:
   `OPSPILOT_LLM_EVAL=true ANTHROPIC_API_KEY=... ./mvnw test -Dtest=ClaudeLiveEvaluationTests` (paid,
   about eleven requests).
-- **Container images**: no Docker daemon was available, so neither image was built here. CI builds
-  the backend image; build the dashboard image with `docker compose build`.
-- **GitHub Actions runs**: the new workflows were validated as YAML and their steps were run
-  locally, but they have not run on GitHub yet.
+- **The Compose stack as a whole**: both images build in CI, but `docker compose up` (the
+  dashboard waiting on the backend healthcheck inside Docker) was not run end to end.
 
 ## Things to decide
 

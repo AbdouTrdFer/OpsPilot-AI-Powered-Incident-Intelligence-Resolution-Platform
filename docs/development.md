@@ -34,9 +34,11 @@ node scripts/seed-demo.mjs
 | AI evaluation (offline) | Top-1/top-3 hypothesis accuracy, citation validity and prompt-injection resistance on 11 labelled scenarios; fails below thresholds | `analysis/evaluation/RuleBasedEvaluationTests` | yes |
 | AI evaluation (live) | The same scenarios against Claude | `ClaudeLiveEvaluationTests`, needs `OPSPILOT_LLM_EVAL=true` and credentials | no (paid) |
 | Coverage gate | ≥ 90% line and ≥ 80% branch coverage | JaCoCo in `./mvnw verify` | yes |
-| Frontend unit tests | API client, form parsers, formatting | `frontend/src/lib/*.test.ts` (vitest) | yes |
+| Frontend unit tests | API client, form parsers, formatting, Server Actions (validation short-circuit, refresh, redirect, error mapping) | `frontend/src/**/*.test.ts` (vitest) | yes |
 | Frontend static checks | ESLint, TypeScript with generated route types, production build | `npm run lint`, `npm run typecheck`, `npm run build` | yes |
-| End-to-end | The full responder flow in Chromium against a real backend | `frontend/e2e/smoke.mjs` | yes |
+| End-to-end | The full responder flow in Chromium against a real backend, failing on any broken stylesheet or script | `frontend/e2e/smoke.mjs` | yes |
+| End-to-end edge cases | Unknown/malformed ids, 404 route, server-side validation, stale-page conflict (409), invalid filters, backend outage | `frontend/e2e/edge-cases.mjs` | yes |
+| Containers | Both Docker images build | `docker build` steps in both workflows | yes |
 | Load | Lifecycle and analysis throughput/latency regressions | `load-tests/k6/*.js` | no (manual) |
 
 No test calls the real Anthropic API unless explicitly enabled. Claude integration tests use
@@ -67,6 +69,9 @@ End-to-end (backend on :8080, then):
 cd frontend
 npm run build && OPSPILOT_API_URL=http://localhost:8080 npm start &
 npm run e2e -- http://localhost:3000 ./e2e-artifacts   # screenshots land in e2e-artifacts/
+
+# edge cases; the third URL is an optional dashboard whose OPSPILOT_API_URL points nowhere
+npm run e2e:edge -- http://localhost:3000 http://localhost:8080 http://localhost:3001
 ```
 
 Load (backend running):
@@ -111,3 +116,4 @@ k6 run load-tests/k6/incident-analysis.js
 | Analyses show `FALLBACK` with a reason | Claude was unavailable, timed out, refused or returned output that failed validation. The reason names which; see `docs/architecture/ai-analysis.md`. |
 | `analysis/status` says rule-based although a key is set | `OPSPILOT_AI_PROVIDER` must be `anthropic`; the key alone does not enable the provider. |
 | Strange `ClassNotFoundException` from a running jar | The jar was rebuilt underneath the running JVM by `./mvnw package/verify`. Restart it, or run a copy of the jar. |
+| Dashboard renders without any styling | An older dashboard process (shown as `next-server` in `ps`) is still bound to the port and references assets from a previous build. Stop it and start the current build. The smoke test fails on this. |

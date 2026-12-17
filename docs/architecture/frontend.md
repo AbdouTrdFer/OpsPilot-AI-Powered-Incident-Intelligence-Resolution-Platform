@@ -80,13 +80,20 @@ non-root `node:22-bookworm-slim` image; Compose runs it read-only with tmpfs for
 | Layer | Tool | Location |
 | --- | --- | --- |
 | Pure logic (API client, parsers, formatting) | vitest | `src/lib/*.test.ts` |
+| Server Actions with the API and Next.js mocked | vitest | `src/app/actions.test.ts` |
 | Types and lint | `next typegen && tsc`, ESLint | `npm run typecheck`, `npm run lint` |
 | Full responder flow in a browser | Playwright | `e2e/smoke.mjs` (`npm run e2e`) |
+| Error, conflict and outage paths in a browser | Playwright | `e2e/edge-cases.mjs` (`npm run e2e:edge`) |
+| Captioned product demo recording | Playwright | `e2e/demo.mjs` (`npm run demo`), see `docs/demo/` |
 
 The smoke test registers a service, creates a runbook, resolves a historical incident, declares a
 new one, attaches evidence, adds a note, checks retrieval, runs an analysis (asserting the
-disclaimer and citation chips), reviews it, resolves the incident and filters the list. CI runs it
-against a real backend on every frontend change.
+disclaimer and citation chips), reviews it, resolves the incident and filters the list. It also fails
+if any stylesheet or script fails to load. CI runs it, and the edge-case checks, against a real
+backend and the standalone server the image ships, on every frontend change.
+
+An unknown incident id renders the not-found page with HTTP 200, not 404: the page streams, so the
+status line is sent before the lookup fails (Next.js adds a `noindex` tag in that case).
 
 ## Known limitations
 
