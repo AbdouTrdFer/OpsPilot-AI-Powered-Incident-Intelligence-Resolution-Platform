@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.2.0</version>
+		<version>4.2.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.opspilot</groupId>
@@ -29,7 +29,7 @@
 	<properties>
 		<java.version>17</java.version>
 		<springdoc.version>3.3.0</springdoc.version>
-		<anthropic-java.version>3.24.0</anthropic-java.version>
+		<anthropic-java.version>3.25.0</anthropic-java.version>
 		<jacoco.version>0.8.16</jacoco.version>
 		<jacoco.minimum.line>0.90</jacoco.minimum.line>
 		<jacoco.minimum.branch>0.80</jacoco.minimum.branch>
