@@ -18,6 +18,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfiguration {
 
+	public static final String WEBHOOK_TOKEN = "webhookToken";
+
 	private static final String SESSION = "session";
 
 	@Bean
@@ -30,11 +32,14 @@ public class OpenApiConfiguration {
 				support: every hypothesis is labelled as such, cites the evidence it used, and \
 				requires human validation.""")
 			.license(new License().name("Proprietary - portfolio project")))
-			.components(new Components().addSecuritySchemes(SESSION, new SecurityScheme()
-				.type(SecurityScheme.Type.HTTP)
-				.scheme("bearer")
-				.description("The token returned by POST /api/v1/auth/login")))
+			.components(new Components()
+				.addSecuritySchemes(SESSION, bearer("The token returned by POST /api/v1/auth/login"))
+				.addSecuritySchemes(WEBHOOK_TOKEN, bearer("The value of OPSPILOT_WEBHOOK_TOKEN")))
 			.addSecurityItem(new SecurityRequirement().addList(SESSION));
+	}
+
+	private static SecurityScheme bearer(String description) {
+		return new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").description(description);
 	}
 
 }

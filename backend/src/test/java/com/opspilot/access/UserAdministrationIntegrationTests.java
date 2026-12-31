@@ -74,6 +74,8 @@ class UserAdministrationIntegrationTests {
 	@ValueSource(strings = {
 		"{\"username\":\"ab\",\"password\":\"long-enough-value\",\"role\":\"VIEWER\"}",
 		"{\"username\":\"with space\",\"password\":\"long-enough-value\",\"role\":\"VIEWER\"}",
+		"{\"username\":\"System\",\"password\":\"long-enough-value\",\"role\":\"VIEWER\"}",
+		"{\"username\":\"alert-webhook\",\"password\":\"long-enough-value\",\"role\":\"VIEWER\"}",
 		"{\"username\":\"valid-name\",\"password\":\"short\",\"role\":\"VIEWER\"}",
 		"{\"username\":\"valid-name\",\"password\":\"long-enough-value\"}",
 		"{\"username\":\"valid-name\",\"password\":\"long-enough-value\",\"role\":\"OWNER\"}",

@@ -142,6 +142,9 @@ jobs:
       - name: Run role checks
         run: npm run e2e:roles -- http://localhost:3000 http://localhost:8080 e2e-artifacts
 
+      - name: Run alert webhook checks
+        run: npm run e2e:alerts -- http://localhost:3000 http://localhost:8080 e2e-artifacts
+
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v7

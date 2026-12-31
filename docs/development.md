@@ -39,6 +39,7 @@ itself; a backend started from a terminal or IDE does not.
 | Backend integration tests | The real HTTP API on a random port: status codes, problem details, validation, CORS, OpenAPI, wiring of the Claude provider against a local stub server | `*IntegrationTests.java` | yes |
 | Persistence contract | Exact round trips (Unicode, nanoseconds, long text), ordering and paging, optimistic locking under real concurrency, rollback of partial changes, constraints, state shared by two application instances | `persistence/PersistenceContractTests`, run on H2 by `DefaultDatabasePersistenceTests` and on real Oracle by `OraclePersistenceTests` (Testcontainers) | yes, both |
 | Full suite on Oracle | Every backend test above with Oracle instead of H2 | CI job "Full test suite on Oracle" (`OPSPILOT_TEST_DB_URL`) | yes |
+| Alert ingestion | Mapping, idempotency, eight simultaneous deliveries, token separation | `alerting/*Tests`, `e2e/alerts.mjs` | yes |
 | AI evaluation (offline) | Top-1/top-3 hypothesis accuracy, citation validity and prompt-injection resistance on 11 labelled scenarios; fails below thresholds | `analysis/evaluation/RuleBasedEvaluationTests` | yes |
 | AI evaluation (live) | The same scenarios against Claude | `ClaudeLiveEvaluationTests`, needs `OPSPILOT_LLM_EVAL=true` and credentials | no (paid) |
 | Coverage gate | ≥ 90% line and ≥ 80% branch coverage | JaCoCo in `./mvnw verify` | yes |

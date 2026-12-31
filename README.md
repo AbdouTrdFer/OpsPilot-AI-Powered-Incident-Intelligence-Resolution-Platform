@@ -21,6 +21,7 @@ their sources and always stay suggestions for a human to validate.
 | AI analysis | Claude (`claude-opus-5-5`) via the official Anthropic Java SDK with structured outputs, citation validation, guardrails, prompt-injection escaping, a concurrency bulkhead and a deterministic rule-based fallback; human feedback loop; offline evaluation harness |
 | Dashboard | Next.js 16 app: incident list and filters, incident detail with evidence, timeline, lifecycle actions, analysis panel, related knowledge, services and runbooks |
 | Persistence | Oracle AI Database with Flyway migrations, one transaction per use case, optimistic locking (`409` instead of lost updates), readiness tied to the database |
+| Alert ingestion | Authenticated webhook for Alertmanager and Grafana that opens incidents and attaches alerts as evidence, safe against repeated and simultaneous deliveries |
 | Access control | Sign-in with immediate revocation, `ADMIN` / `RESPONDER` / `VIEWER` roles enforced by the API, user administration, and the responsible user on every timeline entry |
 | Operations | RFC 9457 problem details, `X-Request-Id` correlation, OpenAPI/Swagger UI, health probes, Micrometer meters, hardened containers, Compose stack |
 | Quality | Backend unit/integration tests with a JaCoCo gate (90% line / 80% branch), frontend vitest, Playwright end-to-end smoke test, two k6 scenarios, CI for both apps, Dependabot |
@@ -54,6 +55,7 @@ details stay on the server. Details:
 - [docs/architecture/ai-analysis.md](docs/architecture/ai-analysis.md) — the analysis pipeline, prompt, guardrails, fallbacks, metrics and evaluation
 - [docs/architecture/frontend.md](docs/architecture/frontend.md) — dashboard structure and data flow
 - [docs/api-reference.md](docs/api-reference.md) — every endpoint, conventions and a curl walkthrough
+- [docs/alerting.md](docs/alerting.md) — connect Alertmanager or Grafana
 - [docs/adr](docs/adr) — architecture decision records
 - [docs/review-guide.md](docs/review-guide.md) — how to review the AI intelligence and dashboard work, what was and was not verified
 
@@ -116,7 +118,7 @@ recorded on every analysis and in the `opspilot.analysis.tokens` meter.
 | --- | --- |
 | Backend tests and coverage gate | `cd backend && ./mvnw verify` (report: `target/site/jacoco/index.html`); with Docker running this includes the persistence tests on real Oracle |
 | Frontend checks | `cd frontend && npm run lint && npm run typecheck && npm test && npm run build` |
-| End-to-end (stack running) | `cd frontend`, then `npm run e2e`, `npm run e2e:edge` and `npm run e2e:roles` (needs Playwright + Chromium) |
+| End-to-end (stack running) | `cd frontend`, then `npm run e2e`, `e2e:edge`, `e2e:roles` and `e2e:alerts` (needs Playwright + Chromium) |
 | AI regression evaluation | part of `./mvnw verify` (`RuleBasedEvaluationTests`); live Claude: `OPSPILOT_LLM_EVAL=true ./mvnw test -Dtest=ClaudeLiveEvaluationTests` (paid) |
 | Load | `k6 run load-tests/k6/incident-lifecycle.js` and `load-tests/k6/incident-analysis.js` |
 
@@ -135,11 +137,11 @@ compose.yaml   Oracle + backend + dashboard stack
 
 ## Roadmap
 
-1. Telemetry ingestion (alerts and deploy webhooks) to attach evidence automatically.
-2. Semantic retrieval with Oracle AI Vector Search once evaluation shows TF-IDF is the bottleneck.
-3. Streaming analysis responses and asynchronous analysis jobs.
-4. OCI deployment with observability dashboards.
-5. Company sign-in (OIDC) and teams.
+1. Semantic retrieval with Oracle AI Vector Search once evaluation shows TF-IDF is the bottleneck.
+2. Streaming analysis responses and asynchronous analysis jobs.
+3. OCI deployment with observability dashboards.
+4. Company sign-in (OIDC) and teams.
+5. Deployment and log collectors that attach evidence automatically, next to alerts.
 
 AI output is presented as hypotheses with supporting evidence and human review, never as an
 autonomous operational decision. OpsPilot does not execute remediation.

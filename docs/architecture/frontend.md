@@ -101,6 +101,7 @@ non-root `node:26-bookworm-slim` image; Compose runs it read-only with tmpfs for
 | Full responder flow in a browser | Playwright | `e2e/smoke.mjs` (`npm run e2e`) |
 | Error, conflict and outage paths in a browser | Playwright | `e2e/edge-cases.mjs` (`npm run e2e:edge`) |
 | Sign-in, roles, user administration and revocation in a browser and against the API | Playwright | `e2e/roles.mjs` (`npm run e2e:roles`) |
+| Alerts from the webhook to the responder's screen | Playwright | `e2e/alerts.mjs` (`npm run e2e:alerts`) |
 | Captioned product demo recording | Playwright | `e2e/demo.mjs` (`npm run demo`), see `docs/demo/` |
 
 The smoke test registers a service, creates a runbook, resolves a historical incident, declares a

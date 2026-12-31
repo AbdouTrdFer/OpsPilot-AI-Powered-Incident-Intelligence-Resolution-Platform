@@ -29,7 +29,7 @@ class AccessExceptionHandler {
 		@ExceptionHandler(AuthenticationException.class)
 		ResponseEntity<ProblemDetail> handleUnauthenticated() {
 			return unauthorized("Authentication required",
-				"Sign in and send the session token as 'Authorization: Bearer <token>'. The session may have expired.",
+				"Send a valid token as 'Authorization: Bearer <token>'. A session may have ended.",
 				"Bearer");
 		}
 

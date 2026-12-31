@@ -45,6 +45,9 @@ public class UserService {
 	@Transactional
 	public User create(String username, String displayName, String password, Role role) {
 		String normalized = SessionService.normalizeUsername(username);
+		if (CurrentActor.RESERVED.contains(normalized)) {
+			throw new InvalidUserException("The username '" + normalized + "' is reserved");
+		}
 		User user = new User(UUID.randomUUID(), normalized,
 			displayName == null || displayName.isBlank() ? normalized : displayName.trim(),
 			encode(password), role, true, Instant.now(), User.NOT_STORED);
