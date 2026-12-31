@@ -65,7 +65,9 @@ jobs:
         timeout-minutes: 5
         working-directory: frontend
         # No system packages: the runner image already has the libraries that Chromium needs.
-        run: npm install --no-save playwright && npx playwright install chromium
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.66.1
+          node node_modules/playwright/cli.js install chromium
 
       - name: Seed demo data
         run: node scripts/seed-demo.mjs

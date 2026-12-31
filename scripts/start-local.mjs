@@ -25,7 +25,7 @@ const windows = process.platform === "win32";
 const has = (flag) => process.argv.includes(flag);
 
 const fail = (message) => {
-  console.error(`\n✗ ${message}`);
+  console.error(`\n✗ ${String(message).replace(/\p{Cc}+/gu, " ")}`);
   stop(1);
 };
 
