@@ -1,0 +1,141 @@
+name: Full stack
+
+# Runs the product the way "docker compose up" does (Oracle, API and dashboard containers), drives it
+# with every browser suite and both load tests, checks that data survives replacing the containers,
+# and records the product demo from a clean start.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "backend/src/main/**"
+      - "backend/pom.xml"
+      - "backend/Dockerfile"
+      - "frontend/**"
+      - "scripts/**"
+      - "load-tests/**"
+      - "compose.yaml"
+      - ".env.example"
+      - ".github/workflows/full-stack.yml"
+  pull_request:
+    paths:
+      - "backend/src/main/**"
+      - "backend/pom.xml"
+      - "backend/Dockerfile"
+      - "frontend/**"
+      - "scripts/**"
+      - "load-tests/**"
+      - "compose.yaml"
+      - ".env.example"
+      - ".github/workflows/full-stack.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: Compose stack on Oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ARTIFACTS: ${{ github.workspace }}/full-stack-artifacts
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Create .env with random credentials for this run
+        run: |
+          mkdir -p "$ARTIFACTS"
+          node scripts/setup-env.mjs
+
+      - name: Start Oracle, API and dashboard
+        run: |
+          docker compose up --build --detach --wait --wait-timeout 900
+          docker compose ps
+
+      - name: Install Playwright and FFmpeg
+        run: |
+          (cd frontend && npm install --no-save playwright && npx playwright install --with-deps chromium)
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Seed demo data
+        run: node scripts/seed-demo.mjs
+
+      - name: Browser tests - responder flow
+        working-directory: frontend
+        run: npm run e2e -- http://localhost:3000 "$ARTIFACTS"
+
+      - name: Browser tests - edge cases and API outage
+        run: |
+          # A second dashboard container whose API address leads nowhere.
+          docker compose run --detach --no-deps --name dashboard-outage --publish 3001:3000 \
+            --env OPSPILOT_API_URL=http://127.0.0.1:9 dashboard
+          for attempt in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3001/login && break; sleep 1; done
+          cd frontend && npm run e2e:edge -- http://localhost:3000 http://localhost:8080 http://localhost:3001
+
+      - name: Browser tests - roles
+        working-directory: frontend
+        run: npm run e2e:roles -- http://localhost:3000 http://localhost:8080 "$ARTIFACTS"
+
+      - name: Browser tests - alert webhook
+        working-directory: frontend
+        run: npm run e2e:alerts -- http://localhost:3000 http://localhost:8080 "$ARTIFACTS"
+
+      - name: Load tests
+        run: |
+          OPSPILOT_ADMIN_PASSWORD="$(sed -n 's/^OPSPILOT_ADMIN_PASSWORD=//p' .env)"
+          export OPSPILOT_ADMIN_PASSWORD
+          for scenario in incident-lifecycle incident-analysis; do
+            docker run --rm --network host --env OPSPILOT_ADMIN_PASSWORD --volume "$PWD/load-tests/k6:/k6:ro" \
+              grafana/k6:2.4.0 run --quiet "/k6/$scenario.js" 2>&1 | tee "$ARTIFACTS/k6-$scenario.txt"
+          done
+        shell: bash
+
+      - name: Data survives replacing every container
+        run: |
+          count() {
+            node --input-type=module -e "
+              import { connect } from '$PWD/scripts/lib/api.mjs';
+              const call = await connect('http://localhost:8080');
+              const incidents = await call('GET', '/api/v1/incidents?size=1');
+              const services = await call('GET', '/api/v1/services');
+              console.log(incidents.totalElements + ' incidents, ' + services.length + ' services');"
+          }
+          before="$(count)"
+          docker rm --force dashboard-outage
+          docker compose down
+          docker compose up --detach --wait --wait-timeout 600
+          after="$(count)"
+          echo "before: $before / after: $after"
+          [ "$before" = "$after" ]
+
+      - name: Record the product demo from a clean start
+        run: |
+          docker compose down --volumes
+          docker compose up --detach --wait --wait-timeout 600
+          node scripts/seed-demo.mjs
+          cd frontend
+          npm run demo -- http://localhost:3000 "$ARTIFACTS" http://localhost:8080
+          ffmpeg -loglevel error -i "$ARTIFACTS/opspilot-demo.webm" -c:v libx264 -preset slow -crf 23 \
+            -pix_fmt yuv420p -r 25 -movflags +faststart -an "$ARTIFACTS/opspilot-demo.mp4"
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "$ARTIFACTS/opspilot-demo.mp4"
+
+      - name: Collect container logs
+        if: always()
+        run: docker compose logs --no-color > "$ARTIFACTS/compose.log" 2>&1 || true
+
+      - name: Upload demo, screenshots, load results and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: full-stack-artifacts
+          path: full-stack-artifacts
+          if-no-files-found: ignore

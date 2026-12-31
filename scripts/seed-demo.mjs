@@ -138,4 +138,4 @@ for (const item of active) {
   }
   console.log(`active incident: ${item.title} -> ${incident.id}`);
 }
-console.log("Done. Open http://localhost:3000/incidents and run an analysis on an active incident.");
+console.log("Done. Open the dashboard and run an analysis on an active incident.");
