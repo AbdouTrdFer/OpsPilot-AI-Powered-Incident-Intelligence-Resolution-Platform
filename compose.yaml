@@ -1,11 +1,38 @@
 services:
+  oracle:
+    # Oracle AI Database Free. Keep in step with OraclePersistenceTests.
+    image: gvenzl/oracle-free:23.26.4-slim-faststart
+    ports:
+      # Local only, for SQL clients on this machine.
+      - "127.0.0.1:1521:1521"
+    environment:
+      # SYS and SYSTEM get a random password; OpsPilot only ever uses its own schema user.
+      ORACLE_RANDOM_PASSWORD: "true"
+      APP_USER: ${OPSPILOT_DB_USERNAME:-opspilot}
+      APP_USER_PASSWORD: ${OPSPILOT_DB_PASSWORD:?Set OPSPILOT_DB_PASSWORD in .env (node scripts/setup-env.mjs creates one)}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    stop_grace_period: 60s
+
   backend:
     build:
       context: ./backend
     image: opspilot-backend:local
     ports:
       - "8080:8080"
+    depends_on:
+      oracle:
+        condition: service_healthy
     environment:
+      OPSPILOT_DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      OPSPILOT_DB_USERNAME: ${OPSPILOT_DB_USERNAME:-opspilot}
+      OPSPILOT_DB_PASSWORD: ${OPSPILOT_DB_PASSWORD:?Set OPSPILOT_DB_PASSWORD in .env}
       OPSPILOT_AI_PROVIDER: ${OPSPILOT_AI_PROVIDER:-none}
       # Passed through from your shell or .env; never written into the image.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -24,11 +51,11 @@ services:
     stop_grace_period: 30s
     healthcheck:
       # The JRE image has no curl; bash's /dev/tcp is enough for a health probe.
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 10s
       timeout: 3s
-      retries: 12
-      start_period: 20s
+      retries: 18
+      start_period: 30s
 
   dashboard:
     build:
@@ -50,3 +77,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  # "docker compose down" keeps the data; "docker compose down --volumes" deletes it.
+  oracle-data:

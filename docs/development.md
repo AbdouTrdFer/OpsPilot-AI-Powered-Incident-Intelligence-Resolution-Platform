@@ -8,7 +8,7 @@ How to work on OpsPilot and how a change is validated before it is merged.
 | --- | --- | --- |
 | Java | 17+ | CI uses Temurin 17; the Maven Wrapper downloads Maven |
 | Node.js | 20.9+ (26 LTS in CI and the image) | dashboard and scripts |
-| Docker + Compose | any recent | optional, for the full stack |
+| Docker + Compose | any recent | optional, for the full stack and the Oracle tests |
 | k6 | 1.x | optional, load tests |
 | Playwright | any recent, with Chromium | optional, end-to-end smoke test (`npm install --no-save playwright && npx playwright install chromium`) |
 
@@ -16,14 +16,19 @@ How to work on OpsPilot and how a change is validated before it is merged.
 
 ```bash
 # terminal 1: API on :8080 (rule-based analysis unless OPSPILOT_AI_PROVIDER=anthropic)
-cd backend && ./mvnw spring-boot:run
+# "local" uses an H2 file in backend/data/ instead of Oracle; delete that folder for a clean start.
+cd backend && SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 
 # terminal 2: dashboard on :3000 with hot reload
 cd frontend && npm run dev
 
-# once per backend start (storage is in memory)
+# once per database
 node scripts/seed-demo.mjs
 ```
+
+To develop against Oracle instead, run `node scripts/setup-env.mjs` and `docker compose up -d --wait oracle`,
+export `OPSPILOT_DB_PASSWORD` from `.env` and start the backend without the profile. Compose reads `.env` by
+itself; a backend started from a terminal or IDE does not.
 
 ## Test strategy
 
@@ -31,6 +36,8 @@ node scripts/seed-demo.mjs
 | --- | --- | --- | --- |
 | Backend unit tests | Domain rules (lifecycle, runbooks, evidence), retrieval math, guardrails, prompt escaping, parsing of model output | `backend/src/test/java/**/*Tests.java` | yes |
 | Backend integration tests | The real HTTP API on a random port: status codes, problem details, validation, CORS, OpenAPI, wiring of the Claude provider against a local stub server | `*IntegrationTests.java` | yes |
+| Persistence contract | Exact round trips (Unicode, nanoseconds, long text), ordering and paging, optimistic locking under real concurrency, rollback of partial changes, constraints, state shared by two application instances | `persistence/PersistenceContractTests`, run on H2 by `DefaultDatabasePersistenceTests` and on real Oracle by `OraclePersistenceTests` (Testcontainers) | yes, both |
+| Full suite on Oracle | Every backend test above with Oracle instead of H2 | CI job "Full test suite on Oracle" (`OPSPILOT_TEST_DB_URL`) | yes |
 | AI evaluation (offline) | Top-1/top-3 hypothesis accuracy, citation validity and prompt-injection resistance on 11 labelled scenarios; fails below thresholds | `analysis/evaluation/RuleBasedEvaluationTests` | yes |
 | AI evaluation (live) | The same scenarios against Claude | `ClaudeLiveEvaluationTests`, needs `OPSPILOT_LLM_EVAL=true` and credentials | no (paid) |
 | Coverage gate | ≥ 90% line and ≥ 80% branch coverage | JaCoCo in `./mvnw verify` | yes |
@@ -81,6 +88,21 @@ k6 run load-tests/k6/incident-lifecycle.js
 k6 run load-tests/k6/incident-analysis.js
 ```
 
+Without Docker, `OraclePersistenceTests` is reported as *skipped*, never as passed. H2 in Oracle mode is
+fast feedback, not proof of Oracle compatibility. To run everything on Oracle locally:
+
+```bash
+OPSPILOT_TEST_DB_URL="jdbc:tc:oracle:23.26.4-slim-faststart:///FREEPDB1" ./mvnw test
+```
+
+## Changing the database schema
+
+1. Add the next `backend/src/main/resources/db/migration/V<n>__<description>.sql`. Never edit a migration
+   that has been merged: Flyway validates checksums and refuses to start.
+2. Write SQL that both Oracle and H2's Oracle mode accept, and put `CLOB` columns last in `INSERT`s.
+3. Text that can exceed 1000 characters is a `CLOB`; `VARCHAR2` is limited to 4000 bytes.
+4. Extend `PersistenceContractTests` and check the Oracle CI job, not only the local run.
+
 ## Changing the AI analysis
 
 1. Change the prompt in `backend/src/main/resources/prompts/` **and** bump
@@ -112,7 +134,10 @@ k6 run load-tests/k6/incident-analysis.js
 | Symptom | Cause and fix |
 | --- | --- |
 | Dashboard shows "The OpsPilot API could not be reached" | Backend not running or `OPSPILOT_API_URL` wrong. Check `curl localhost:8080/actuator/health`. |
-| Incident page 404 after restarting the backend | Storage is in memory; re-seed with `node scripts/seed-demo.mjs`. |
+| Backend fails to start: `Could not resolve placeholder 'OPSPILOT_DB_PASSWORD'` | No database configured. Use the `local` profile or set the Oracle variables from `.env`. |
+| Backend fails with `ORA-01017` after changing `.env` | The password only applies when the volume is first created. Restore the old value, or delete the data with `docker compose down --volumes`. |
+| `Found more than one migration with version …` | Leftover build output from another branch. Run `./mvnw clean`. |
+| `409 Concurrent update` | Someone else changed the same incident or runbook first. Reload and decide again; nothing was overwritten. |
 | Analyses show `FALLBACK` with a reason | Claude was unavailable, timed out, refused or returned output that failed validation. The reason names which; see `docs/architecture/ai-analysis.md`. |
 | `analysis/status` says rule-based although a key is set | `OPSPILOT_AI_PROVIDER` must be `anthropic`; the key alone does not enable the provider. |
 | Strange `ClassNotFoundException` from a running jar | The jar was rebuilt underneath the running JVM by `./mvnw package/verify`. Restart it, or run a copy of the jar. |

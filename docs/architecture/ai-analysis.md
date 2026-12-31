@@ -190,7 +190,7 @@ generator.
 
 - Retrieval is lexical (TF-IDF); paraphrases and synonyms are missed until embeddings and Oracle
   AI Vector Search are introduced.
-- Analyses, like the rest of the MVP, are stored in memory and lost on restart.
+- An analysis is written to Oracle when it finishes; a run that is interrupted by a restart leaves no record.
 - Analyses run synchronously in the request; very long model calls hold a web thread until the
   timeout. An asynchronous job model is a candidate once persistence exists.
 - There is no authentication yet, so feedback is anonymous.

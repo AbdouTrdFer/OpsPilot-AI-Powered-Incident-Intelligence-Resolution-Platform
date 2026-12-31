@@ -7,8 +7,17 @@ import java.util.UUID;
 import com.opspilot.servicecatalog.MonitoredServiceRepository;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Use cases of the incident lifecycle.
+ *
+ * <p>Every write runs in one transaction together with its timeline entry, so the audit history can
+ * never disagree with the incident. Competing status changes are detected through
+ * {@link Incident#version()}.
+ */
 @Service
+@Transactional
 public class IncidentApplicationService {
 
 	private final IncidentRepository incidentRepository;
@@ -48,20 +57,16 @@ public class IncidentApplicationService {
 		return saved;
 	}
 
+	@Transactional(readOnly = true)
 	public Incident get(UUID id) {
 		return incidentRepository.findById(id)
 			.orElseThrow(() -> new IncidentNotFoundException(id));
 	}
 
-	public List<Incident> list(
-			UUID serviceId,
-			IncidentStatus status,
-			IncidentSeverity severity) {
-		return incidentRepository.findAll().stream()
-			.filter(incident -> serviceId == null || incident.serviceId().equals(serviceId))
-			.filter(incident -> status == null || incident.status() == status)
-			.filter(incident -> severity == null || incident.severity() == severity)
-			.toList();
+	/** Returns the zero-based page of matching incidents, newest first. */
+	@Transactional(readOnly = true)
+	public IncidentPage list(IncidentFilter filter, int page, int size) {
+		return incidentRepository.findPage(filter, (long) page * size, size);
 	}
 
 	public Incident transitionStatus(UUID id, IncidentStatus targetStatus, String resolutionSummary) {
@@ -114,6 +119,7 @@ public class IncidentApplicationService {
 		return evidence;
 	}
 
+	@Transactional(readOnly = true)
 	public List<Evidence> listEvidence(UUID incidentId) {
 		get(incidentId);
 		return evidenceRepository.findByIncidentId(incidentId);
@@ -131,6 +137,7 @@ public class IncidentApplicationService {
 		return recordEvent(incident, type, incident.status(), incident.status(), summary, Instant.now());
 	}
 
+	@Transactional(readOnly = true)
 	public List<IncidentEvent> listEvents(UUID incidentId) {
 		get(incidentId);
 		return incidentEventRepository.findByIncidentId(incidentId);
@@ -160,11 +167,8 @@ public class IncidentApplicationService {
 	}
 
 	private String normalizeDescription(String description) {
-		if (description == null) {
-			return null;
-		}
-
-		return description.trim();
+		// Oracle stores an empty string as NULL; normalising here keeps responses consistent.
+		return description == null || description.isBlank() ? null : description.trim();
 	}
 
 }

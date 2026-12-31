@@ -7,17 +7,24 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-import org.springframework.stereotype.Repository;
+import com.opspilot.persistence.ConcurrentUpdateException;
 
-@Repository
+/** Fast stand-in for the JDBC repository in unit tests that need no database. */
 public class InMemoryRunbookRepository implements RunbookRepository {
 
 	private final ConcurrentMap<UUID, Runbook> runbooks = new ConcurrentHashMap<>();
 
 	@Override
 	public Runbook save(Runbook runbook) {
-		runbooks.put(runbook.id(), runbook);
-		return runbook;
+		Runbook stored = runbook.withVersion(runbook.version() + 1);
+		runbooks.compute(runbook.id(), (id, current) -> {
+			long currentVersion = current == null ? Runbook.NOT_STORED : current.version();
+			if (currentVersion != runbook.version()) {
+				throw new ConcurrentUpdateException("runbook", id);
+			}
+			return stored;
+		});
+		return stored;
 	}
 
 	@Override
