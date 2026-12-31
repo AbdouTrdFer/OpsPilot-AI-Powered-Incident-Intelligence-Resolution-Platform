@@ -124,11 +124,12 @@ abstract class PersistenceContractTests {
 		List<UUID> written = new ArrayList<>();
 		for (int i = 0; i < 20; i++) {
 			IncidentEvent event = new IncidentEvent(UUID.randomUUID(), incidentId, IncidentEventType.NOTE_ADDED,
-				IncidentStatus.OPEN, IncidentStatus.OPEN, "note " + i, sameInstant);
+				IncidentStatus.OPEN, IncidentStatus.OPEN, "note " + i, "alice", sameInstant);
 			written.add(eventRepository.save(event).id());
 		}
 
 		assertThat(incidents.listEvents(incidentId)).extracting(IncidentEvent::id).endsWith(written.toArray(UUID[]::new));
+		assertThat(incidents.listEvents(incidentId)).last().extracting(IncidentEvent::actor).isEqualTo("alice");
 	}
 
 	@Test

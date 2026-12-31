@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.opspilot.access.CurrentActor;
 import com.opspilot.incident.EvidenceType;
 import com.opspilot.incident.InMemoryEvidenceRepository;
 import com.opspilot.incident.InMemoryIncidentEventRepository;
@@ -34,7 +35,7 @@ class SimilarIncidentServiceTests {
 		searchId = services.save(new MonitoredService(UUID.randomUUID(), "Search", null, Instant.now())).id();
 		incidentRepository = new InMemoryIncidentRepository();
 		incidents = new IncidentApplicationService(
-			incidentRepository, new InMemoryIncidentEventRepository(), services, new InMemoryEvidenceRepository());
+			incidentRepository, new InMemoryIncidentEventRepository(), services, new InMemoryEvidenceRepository(), new CurrentActor());
 		service = new SimilarIncidentService(incidents, incidentRepository);
 	}
 

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import com.opspilot.access.CurrentActor;
 import com.opspilot.analysis.AnalysisContextAssembler;
 import com.opspilot.analysis.AnalysisGuardrails;
 import com.opspilot.analysis.AnalysisMetrics;
@@ -154,7 +155,7 @@ public final class AnalysisEvaluationHarness {
 		InMemoryMonitoredServiceRepository services = new InMemoryMonitoredServiceRepository();
 		InMemoryIncidentRepository incidentRepository = new InMemoryIncidentRepository();
 		IncidentApplicationService incidents = new IncidentApplicationService(incidentRepository,
-			new InMemoryIncidentEventRepository(), services, new InMemoryEvidenceRepository());
+			new InMemoryIncidentEventRepository(), services, new InMemoryEvidenceRepository(), new CurrentActor());
 		RunbookApplicationService runbooks = new RunbookApplicationService(new InMemoryRunbookRepository(), services);
 		SimilarIncidentService similar = new SimilarIncidentService(incidents, incidentRepository);
 		RuleBasedHypothesisGenerator ruleBased = new RuleBasedHypothesisGenerator();

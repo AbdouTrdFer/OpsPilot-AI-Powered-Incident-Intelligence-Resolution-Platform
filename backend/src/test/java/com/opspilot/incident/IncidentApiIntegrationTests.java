@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.opspilot.support.ApiTestClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -78,6 +79,7 @@ class IncidentApiIntegrationTests {
 
 		HttpRequest request = HttpRequest.newBuilder(incidentUri())
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -98,6 +100,7 @@ class IncidentApiIntegrationTests {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve(
 			"/api/v1/incidents?serviceId=" + service.id() + "&page=0&size=2"))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -116,6 +119,7 @@ class IncidentApiIntegrationTests {
 	void rejectsExcessiveIncidentPageSize() throws Exception {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents?size=101"))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 
@@ -245,6 +249,7 @@ class IncidentApiIntegrationTests {
 	private ServiceApiResponse registerService(String name) throws Exception {
 		HttpRequest request = HttpRequest.newBuilder(serviceUri())
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString("""
 				{
@@ -276,6 +281,7 @@ class IncidentApiIntegrationTests {
 	private HttpResponse<String> postIncident(String body) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri())
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString(body))
 			.build();
@@ -286,6 +292,7 @@ class IncidentApiIntegrationTests {
 	private HttpResponse<String> getIncident(UUID id) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents/" + id))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 
@@ -295,6 +302,7 @@ class IncidentApiIntegrationTests {
 	private HttpResponse<String> patchStatus(UUID id, String body) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents/" + id + "/status"))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.header("Content-Type", "application/json")
 			.method("PATCH", HttpRequest.BodyPublishers.ofString(body))
 			.build();
@@ -305,6 +313,7 @@ class IncidentApiIntegrationTests {
 	private HttpResponse<String> getIncidentEvents(UUID id) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(incidentUri().resolve("/api/v1/incidents/" + id + "/events"))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 

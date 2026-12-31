@@ -8,12 +8,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Small HTTP client for black-box API integration tests.
@@ -24,13 +27,66 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class ApiTestClient {
 
+	/** Matches src/test/resources/config/application.properties. */
+	public static final String ADMIN_USERNAME = "admin";
+	public static final String ADMIN_PASSWORD = "throwaway-test-admin";
+	public static final String USER_PASSWORD = "throwaway-test-user";
+
+	/** One session per running application; password hashing is slow on purpose. */
+	private static final Map<Integer, String> ADMIN_TOKENS = new ConcurrentHashMap<>();
+
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 	private final ObjectMapper objectMapper;
 	private final int port;
+	private final String token;
 
+	/** Acts as the administrator, who may do everything. */
 	public ApiTestClient(int port, ObjectMapper objectMapper) {
+		this(port, objectMapper, ADMIN_TOKENS.computeIfAbsent(port, key ->
+			new ApiTestClient(port, objectMapper, null).signIn(ADMIN_USERNAME, ADMIN_PASSWORD)));
+	}
+
+	private ApiTestClient(int port, ObjectMapper objectMapper, String token) {
 		this.port = port;
 		this.objectMapper = objectMapper;
+		this.token = token;
+	}
+
+	/** The same application, called without credentials. */
+	public ApiTestClient anonymous() {
+		return withToken(null);
+	}
+
+	public ApiTestClient withToken(String otherToken) {
+		return new ApiTestClient(port, objectMapper, otherToken);
+	}
+
+	/** Creates a user with a unique name and the given role, and returns a client signed in as them. */
+	public ApiTestClient asNewUser(String role) {
+		String username = role.toLowerCase(Locale.ROOT) + "-" + UUID.randomUUID().toString().substring(0, 8);
+		createUser(username, role);
+		return withToken(signIn(username, USER_PASSWORD));
+	}
+
+	/** Creates a user with {@link #USER_PASSWORD} and returns its identifier. */
+	public UUID createUser(String username, String role) {
+		HttpResponse<String> response = post("/api/v1/users",
+			toJson(Map.of("username", username, "password", USER_PASSWORD, "role", role)));
+		assertThat(response.statusCode()).isEqualTo(201);
+		return UUID.fromString(json(response).get("id").asString());
+	}
+
+	/** Signs in and returns the session token. */
+	public String signIn(String username, String password) {
+		HttpResponse<String> response = post("/api/v1/auth/login",
+			toJson(Map.of("username", username, "password", password)));
+		assertThat(response.statusCode()).isEqualTo(200);
+		return json(response).get("token").asString();
+	}
+
+	/** The Authorization header of the administrator, for tests that build their own requests. */
+	public static String adminAuthorization(int port) {
+		return "Bearer " + new ApiTestClient(port, JsonMapper.shared()).token;
 	}
 
 	public HttpResponse<String> get(String path) {
@@ -111,8 +167,9 @@ public final class ApiTestClient {
 	}
 
 	private HttpRequest.Builder request(String path) {
-		return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 			.header("Accept", "application/json");
+		return token == null ? request : request.header("Authorization", "Bearer " + token);
 	}
 
 	private HttpResponse<String> send(HttpRequest request) {

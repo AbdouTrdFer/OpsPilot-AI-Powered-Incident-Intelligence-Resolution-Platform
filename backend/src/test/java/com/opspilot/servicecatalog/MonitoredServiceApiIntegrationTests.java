@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.opspilot.support.ApiTestClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -68,6 +69,7 @@ class MonitoredServiceApiIntegrationTests {
 
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/services"))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 		HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -118,6 +120,7 @@ class MonitoredServiceApiIntegrationTests {
 	private HttpResponse<String> postService(String body) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(serviceUri())
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString(body))
 			.build();
@@ -128,6 +131,7 @@ class MonitoredServiceApiIntegrationTests {
 	private HttpResponse<String> getService(UUID id) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(serviceUri().resolve("/api/v1/services/" + id))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 

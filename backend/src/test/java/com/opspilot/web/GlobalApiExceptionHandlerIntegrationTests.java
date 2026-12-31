@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
+import com.opspilot.support.ApiTestClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -50,6 +51,7 @@ class GlobalApiExceptionHandlerIntegrationTests {
 	private HttpResponse<String> get(String path) throws Exception {
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 			.header("Accept", "application/json")
+			.header("Authorization", ApiTestClient.adminAuthorization(port))
 			.GET()
 			.build();
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());

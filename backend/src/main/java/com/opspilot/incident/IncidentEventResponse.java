@@ -9,6 +9,7 @@ public record IncidentEventResponse(
 		IncidentStatus previousStatus,
 		IncidentStatus currentStatus,
 		String summary,
+		String actor,
 		Instant occurredAt) {
 
 	public static IncidentEventResponse from(IncidentEvent event) {
@@ -18,6 +19,7 @@ public record IncidentEventResponse(
 			event.previousStatus(),
 			event.currentStatus(),
 			event.summary(),
+			event.actor(),
 			event.occurredAt());
 	}
 }

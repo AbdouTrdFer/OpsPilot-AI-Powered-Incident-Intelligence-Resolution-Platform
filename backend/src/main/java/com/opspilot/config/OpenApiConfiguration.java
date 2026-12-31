@@ -1,8 +1,11 @@
 package com.opspilot.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +18,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfiguration {
 
+	private static final String SESSION = "session";
+
 	@Bean
 	OpenAPI opsPilotOpenApi(@Value("${opspilot.version:0.1.0-SNAPSHOT}") String version) {
 		return new OpenAPI().info(new Info()
@@ -24,7 +29,12 @@ public class OpenApiConfiguration {
 				Incident intelligence and resolution API. AI-generated analyses are decision \
 				support: every hypothesis is labelled as such, cites the evidence it used, and \
 				requires human validation.""")
-			.license(new License().name("Proprietary - portfolio project")));
+			.license(new License().name("Proprietary - portfolio project")))
+			.components(new Components().addSecuritySchemes(SESSION, new SecurityScheme()
+				.type(SecurityScheme.Type.HTTP)
+				.scheme("bearer")
+				.description("The token returned by POST /api/v1/auth/login")))
+			.addSecurityItem(new SecurityRequirement().addList(SESSION));
 	}
 
 }
