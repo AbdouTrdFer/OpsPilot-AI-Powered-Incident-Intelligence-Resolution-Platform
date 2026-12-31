@@ -43,15 +43,20 @@ node scripts/send-alert.mjs              # scene 3: DUPLICATE
 
 ## Regenerating the video
 
-The "Full stack" workflow records it on every relevant change. Download `opspilot-demo.mp4` from the run's
+The "Full stack" workflow records it on every relevant change. Download `opspilot-demo.webm` from the run's
 `full-stack-artifacts`, or record it yourself against a **freshly seeded** stack:
 
 ```bash
 cd frontend
 npm install --no-save playwright && npx playwright install chromium   # once
 npm run demo -- http://localhost:3000 demo-output http://localhost:8080
-ffmpeg -i demo-output/opspilot-demo.webm -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
-  -r 25 -movflags +faststart -an ../docs/demo/opspilot-demo.mp4
+```
+
+Then convert it for the web:
+
+```bash
+ffmpeg -i opspilot-demo.webm -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
+  -r 25 -movflags +faststart -an docs/demo/opspilot-demo.mp4
 ```
 
 The script is `frontend/e2e/demo.mjs`; edit the `caption(...)` calls to change the narration.

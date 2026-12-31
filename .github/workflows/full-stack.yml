@@ -61,21 +61,11 @@ jobs:
           docker compose up --build --detach --wait --wait-timeout 900
           docker compose ps
 
-      - name: Install Playwright and FFmpeg
-        run: |
-          (cd frontend && npm install --no-save playwright && npx playwright install --with-deps chromium)
-          sudo apt-get install -y -qq ffmpeg fonts-inter
-          # Linux has no system UI font of its own; use Inter so that the recording is easy to read.
-          mkdir -p ~/.config/fontconfig
-          cat > ~/.config/fontconfig/fonts.conf <<'XML'
-          <?xml version="1.0"?>
-          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
-          <fontconfig>
-            <alias binding="same"><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
-            <alias binding="same"><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
-          </fontconfig>
-          XML
-          fc-cache -f && fc-match system-ui
+      - name: Install Playwright
+        timeout-minutes: 5
+        working-directory: frontend
+        # No system packages: the runner image already has the libraries that Chromium needs.
+        run: npm install --no-save playwright && npx playwright install chromium
 
       - name: Seed demo data
         run: node scripts/seed-demo.mjs
@@ -135,9 +125,6 @@ jobs:
           node scripts/seed-demo.mjs
           cd frontend
           npm run demo -- http://localhost:3000 "$ARTIFACTS" http://localhost:8080
-          ffmpeg -loglevel error -i "$ARTIFACTS/opspilot-demo.webm" -c:v libx264 -preset slow -crf 23 \
-            -pix_fmt yuv420p -r 25 -movflags +faststart -an "$ARTIFACTS/opspilot-demo.mp4"
-          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "$ARTIFACTS/opspilot-demo.mp4"
 
       - name: Collect container logs
         if: always()
