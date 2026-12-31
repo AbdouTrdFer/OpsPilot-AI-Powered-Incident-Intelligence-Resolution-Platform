@@ -2,7 +2,7 @@
 
 [![OpsPilot demo: incident page with AI hypotheses and citations](opspilot-demo-poster.png)](opspilot-demo.mp4)
 
-**[Watch the demo (MP4, DURATION, 1280×720, no audio)](opspilot-demo.mp4)**
+**[Watch the demo (MP4, 2 min 26 s, 1280×720, no audio)](opspilot-demo.mp4)**
 
 The video is a recording of the real product: the Docker Compose stack with Oracle, started from an empty
 database and loaded with `scripts/seed-demo.mjs`. The alert is really sent to the webhook, and the answers

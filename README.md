@@ -9,7 +9,7 @@ their sources and always stay suggestions for a human to validate.
 
 [![Incident page with AI analysis, similar incidents and runbook recommendations](docs/images/dashboard-incident-analysis.png)](docs/demo/README.md)
 
-**▶ [Watch the 3-minute product demo](docs/demo/opspilot-demo.mp4)** · [scenes and narration](docs/demo/README.md)
+**▶ [Watch the product demo (2 min 26 s)](docs/demo/opspilot-demo.mp4)** · [scenes and narration](docs/demo/README.md)
 
 ## What works today
 

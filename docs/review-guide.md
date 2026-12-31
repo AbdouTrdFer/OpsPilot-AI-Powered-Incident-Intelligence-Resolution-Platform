@@ -4,7 +4,7 @@ How to look through OpsPilot in a sensible order, how it was verified, and what 
 
 ## See it first
 
-- [Watch the demo](demo/README.md) (3 minutes), or
+- [Watch the demo](demo/README.md) (2 min 26 s), or
 - run it: `node scripts/start-local.mjs` (no Docker), or `docker compose up --build` (with Oracle). The
   [README](../README.md#quick-start) has the details and the sign-in names.
 
@@ -44,8 +44,8 @@ in the Actions tab.
 | Claude integration | Requests, structured output, refusals, truncation, rate limits, authentication and server errors, against a local stub of the Messages API |
 | Dashboard | ESLint, TypeScript, 60 unit tests, production build |
 | Compose stack with Oracle | Starts from nothing with `docker compose up`; responder flow, edge cases with API outage, roles, and alert webhook pass in Chromium |
-| Data survival | The same 1,660 incidents and 9 services before and after replacing every container |
-| Load, on that stack | 0 failed of about 7,200 requests with up to 5 users; p95 7 ms per lifecycle request and 34 ms per rule-based analysis |
+| Data survival | The same 1,662 incidents and 9 services before and after replacing every container |
+| Load, on that stack | 0 failed of about 7,200 requests with up to 5 users; p95 8 ms per lifecycle request and 39 ms per rule-based analysis |
 | Local start without Docker | `start-local.mjs` on Windows 10: first start, restart with kept data, occupied port 8080, Ctrl+C |
 
 ## Not verified
