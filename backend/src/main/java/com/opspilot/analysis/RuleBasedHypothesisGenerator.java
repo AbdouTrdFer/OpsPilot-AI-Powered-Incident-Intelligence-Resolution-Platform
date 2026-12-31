@@ -100,8 +100,8 @@ public class RuleBasedHypothesisGenerator implements HypothesisGenerator {
 			.sorted(Comparator.comparingDouble(Hypothesis::confidence).reversed())
 			.limit(MAX_HYPOTHESES)
 			.toList();
-		String summary = "Rule-based analysis of %d evidence item(s), %d note(s), %d similar incident(s), and %d runbook(s) produced %d hypothesis(es)."
-			.formatted(
+		String summary = String.format(Locale.ROOT,
+				"Rule-based analysis of %d evidence item(s), %d note(s), %d similar incident(s), and %d runbook(s) produced %d hypothesis(es).",
 				context.sourcesOf(SourceKind.EVIDENCE).size(),
 				context.sourcesOf(SourceKind.NOTE).size(),
 				context.sourcesOf(SourceKind.SIMILAR_INCIDENT).size(),
@@ -126,7 +126,7 @@ public class RuleBasedHypothesisGenerator implements HypothesisGenerator {
 		hypotheses.add(new Hypothesis(
 			"A recent deployment or configuration change introduced a regression",
 			Math.min(MAX_CONFIDENCE, 0.45 + 0.05 * (changes.size() - 1)),
-			"%d change(s) were recorded within %d hours of detection: %s.".formatted(
+			String.format(Locale.ROOT, "%d change(s) were recorded within %d hours of detection: %s.",
 				changes.size(), RECENT_CHANGE_WINDOW.toHours(), String.join(", ", labels)),
 			labels));
 		steps.add(new RecommendedStep(
@@ -171,7 +171,8 @@ public class RuleBasedHypothesisGenerator implements HypothesisGenerator {
 				hypotheses.add(new Hypothesis(
 					"Recurrence of a previously resolved failure: " + source.title(),
 					Math.min(MAX_CONFIDENCE, 0.30 + 0.40 * source.score()),
-					"Resolved incident %s is textually similar (score %.2f).".formatted(source.label(), source.score()),
+					String.format(Locale.ROOT, "Resolved incident %s is textually similar (score %.2f).",
+						source.label(), source.score()),
 					List.of(source.label())));
 				steps.add(new RecommendedStep(
 					"Review how " + source.label() + " was resolved and check whether the same fix applies",

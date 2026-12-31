@@ -1,6 +1,7 @@
 package com.opspilot.analysis;
 
 import java.time.Duration;
+import java.util.Locale;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -33,7 +34,7 @@ public class AnalysisMetrics {
 		Counter.builder("opspilot.analysis.runs")
 			.description("Incident analyses by provider and outcome")
 			.tag("provider", analysis.provider())
-			.tag("outcome", analysis.outcome().name().toLowerCase())
+			.tag("outcome", analysis.outcome().name().toLowerCase(Locale.ROOT))
 			.register(registry)
 			.increment();
 		Timer.builder("opspilot.analysis.latency")
@@ -48,7 +49,7 @@ public class AnalysisMetrics {
 	void recordFeedback(FeedbackVerdict verdict) {
 		Counter.builder("opspilot.analysis.feedback")
 			.description("Engineer feedback on analyses")
-			.tag("verdict", verdict.name().toLowerCase())
+			.tag("verdict", verdict.name().toLowerCase(Locale.ROOT))
 			.register(registry)
 			.increment();
 	}

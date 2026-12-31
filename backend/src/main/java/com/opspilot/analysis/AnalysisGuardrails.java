@@ -53,8 +53,8 @@ public class AnalysisGuardrails {
 			List<String> citations = validCitations(hypothesis.citations(), knownLabels, adjustments);
 			double confidence = clamp(hypothesis.confidence(), adjustments);
 			if (citations.isEmpty() && confidence > UNCITED_CONFIDENCE_CAP) {
-				adjustments.add("Capped confidence of uncited hypothesis '%s' at %.1f"
-					.formatted(truncate(hypothesis.statement(), 60), UNCITED_CONFIDENCE_CAP));
+				adjustments.add(String.format(Locale.ROOT, "Capped confidence of uncited hypothesis '%s' at %.1f",
+					truncate(hypothesis.statement(), 60), UNCITED_CONFIDENCE_CAP));
 				confidence = UNCITED_CONFIDENCE_CAP;
 			}
 			hypotheses.add(new Hypothesis(
@@ -68,7 +68,8 @@ public class AnalysisGuardrails {
 		}
 		hypotheses.sort((left, right) -> Double.compare(right.confidence(), left.confidence()));
 		if (hypotheses.size() > MAX_HYPOTHESES) {
-			adjustments.add("Kept the %d most confident of %d hypotheses".formatted(MAX_HYPOTHESES, hypotheses.size()));
+			adjustments.add(String.format(Locale.ROOT, "Kept the %d most confident of %d hypotheses",
+				MAX_HYPOTHESES, hypotheses.size()));
 			hypotheses = hypotheses.subList(0, MAX_HYPOTHESES);
 		}
 
@@ -78,7 +79,7 @@ public class AnalysisGuardrails {
 				continue;
 			}
 			if (steps.size() == MAX_STEPS) {
-				adjustments.add("Kept the first %d recommended steps".formatted(MAX_STEPS));
+				adjustments.add(String.format(Locale.ROOT, "Kept the first %d recommended steps", MAX_STEPS));
 				break;
 			}
 			String reason = truncate(step.reason(), MAX_LONG_TEXT);
@@ -92,7 +93,7 @@ public class AnalysisGuardrails {
 		}
 
 		String summary = draft.summary().isBlank()
-			? "%d hypothesis(es) generated for human review.".formatted(hypotheses.size())
+			? String.format(Locale.ROOT, "%d hypothesis(es) generated for human review.", hypotheses.size())
 			: truncate(draft.summary().strip(), MAX_LONG_TEXT);
 		return new GuardedDraft(new AnalysisDraft(summary, List.copyOf(hypotheses), steps), adjustments);
 	}
@@ -120,7 +121,7 @@ public class AnalysisGuardrails {
 			return 0.0;
 		}
 		if (confidence < 0.0 || confidence > 1.0) {
-			adjustments.add("Clamped confidence %.2f into [0, 1]".formatted(confidence));
+			adjustments.add(String.format(Locale.ROOT, "Clamped confidence %.2f into [0, 1]", confidence));
 			return Math.max(0.0, Math.min(1.0, confidence));
 		}
 		return confidence;

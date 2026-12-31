@@ -58,6 +58,10 @@ The project uses Semantic Versioning. While the major version is zero, minor rel
 - the incident timeline records notes, evidence, analyses and reviews in addition to lifecycle changes;
 - the README describes the implemented product and links to detailed documentation.
 
+### Fixed
+
+- prompts, audit text and metric tags no longer depend on the server locale (a French JVM rendered similarity scores as `0,73`).
+
 ## Release process
 
 1. Move unreleased entries under a dated version heading.
