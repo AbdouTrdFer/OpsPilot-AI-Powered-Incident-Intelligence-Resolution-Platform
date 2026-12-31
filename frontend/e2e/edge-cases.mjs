@@ -8,29 +8,21 @@
 // Covers: unknown and malformed incident ids, unknown routes, server-side validation of input that
 // passes browser validation, and a stale page acting on an incident someone else already advanced
 // (the backend's 409 problem detail must reach the user). Exits non-zero on the first failure.
-import { createRequire } from "node:module";
-
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { administrator, connect } from "../../scripts/lib/api.mjs";
+import { chromium, signIn } from "./lib/browser.mjs";
 
 const baseUrl = (process.argv[2] ?? "http://localhost:3000").replace(/\/+$/, "");
 const apiUrl = (process.argv[3] ?? process.env.OPSPILOT_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
 const offlineUrl = process.argv[4]?.replace(/\/+$/, "");
-
-async function api(method, path, body) {
-  const response = await fetch(`${apiUrl}${path}`, {
-    method,
-    headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
-  return response.json();
-}
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const step = (name) => console.log(`✓ ${name}`);
 
 try {
+  const api = await connect(apiUrl);
+  await signIn(page, baseUrl, administrator());
+
   // Seed directly through the API: these checks are about the dashboard's error handling.
   const service = await api("POST", "/api/v1/services", { name: `edge-cases-${Date.now().toString(36)}` });
   const incident = await api("POST", "/api/v1/incidents", {

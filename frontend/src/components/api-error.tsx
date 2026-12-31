@@ -1,7 +1,10 @@
+import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api";
+import { SESSION_ENDED_PATH } from "@/lib/user";
 
-/** Explains a failed backend call without leaking stack traces. */
+/** Explains a failed backend call without leaking stack traces, or asks to sign in again. */
 export function ApiErrorNotice({ error }: { error: unknown }) {
+  if (error instanceof ApiError && error.status === 401) redirect(SESSION_ENDED_PATH);
   const message =
     error instanceof ApiError
       ? error.message

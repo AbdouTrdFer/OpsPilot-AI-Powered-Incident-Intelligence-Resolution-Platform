@@ -7,11 +7,20 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
 }));
+vi.mock("@/lib/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/session")>()),
+  startSession: vi.fn(),
+  endSession: vi.fn(),
+}));
 vi.mock("@/lib/api", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...original,
     api: {
+      login: vi.fn(),
+      logout: vi.fn(),
+      createUser: vi.fn(),
+      updateUser: vi.fn(),
       createIncident: vi.fn(),
       transitionIncident: vi.fn(),
       addNote: vi.fn(),
@@ -27,14 +36,20 @@ vi.mock("@/lib/api", async (importOriginal) => {
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { endSession, startSession } from "@/lib/session";
+import type { Login } from "@/lib/types";
 import {
   addEvidenceAction,
   addNoteAction,
   createIncidentAction,
+  createUserAction,
   registerServiceAction,
   runAnalysisAction,
+  signInAction,
+  signOutAction,
   submitFeedbackAction,
   transitionIncidentAction,
+  updateUserAction,
 } from "./actions";
 
 const idle = { error: null };
@@ -47,6 +62,62 @@ function form(values: Record<string, string>): FormData {
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe("signing in and out", () => {
+  const credentials = { username: " ada ", password: " spaces count " };
+
+  it("stores the session and returns to the requested page", async () => {
+    vi.mocked(api.login).mockResolvedValue({ token: "t1", expiresAt: "2027-01-01T08:00:00Z" } as Login);
+
+    await expect(signInAction(idle, form({ ...credentials, next: "/runbooks" }))).rejects.toThrow("NEXT_REDIRECT:/runbooks");
+
+    expect(api.login).toHaveBeenCalledWith({ username: "ada", password: " spaces count " });
+    expect(startSession).toHaveBeenCalledWith("t1", "2027-01-01T08:00:00Z");
+  });
+
+  it("never redirects to another site", async () => {
+    vi.mocked(api.login).mockResolvedValue({ token: "t1", expiresAt: "2027-01-01T08:00:00Z" } as Login);
+    await expect(signInAction(idle, form({ ...credentials, next: "//evil.example" }))).rejects.toThrow("NEXT_REDIRECT:/incidents");
+  });
+
+  it("explains wrong credentials without starting a session", async () => {
+    vi.mocked(api.login).mockRejectedValue(new ApiError(401, "Sign-in failed", "Invalid username or password"));
+    expect(await signInAction(idle, form(credentials))).toEqual({ error: "Invalid username or password." });
+    expect(await signInAction(idle, form({ username: "ada", password: "" }))).toEqual({ error: "Enter your username and password." });
+    expect(startSession).not.toHaveBeenCalled();
+  });
+
+  it("signs out locally even when the API is unreachable", async () => {
+    vi.mocked(api.logout).mockRejectedValue(new TypeError("fetch failed"));
+    await expect(signOutAction()).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(endSession).toHaveBeenCalled();
+  });
+
+  it("asks to sign in again when the session ended in the meantime", async () => {
+    vi.mocked(api.addNote).mockRejectedValue(new ApiError(401, "Authentication required", undefined));
+    await expect(addNoteAction("incident-1", idle, form({ note: "hello" }))).rejects.toThrow("NEXT_REDIRECT:/login?ended=1");
+  });
+});
+
+describe("user administration", () => {
+  it("creates users and leaves an empty password unchanged on update", async () => {
+    await createUserAction(idle, form({ username: "ada", password: "long-enough-value", role: "VIEWER" }));
+    expect(api.createUser).toHaveBeenCalledWith({ username: "ada", displayName: undefined, password: "long-enough-value", role: "VIEWER" });
+
+    await updateUserAction("u1", idle, form({ role: "ADMIN", enabled: "false", password: "" }));
+    expect(api.updateUser).toHaveBeenCalledWith("u1", { role: "ADMIN", enabled: false, password: undefined });
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects weak input before calling the API", async () => {
+    expect((await createUserAction(idle, form({ username: "a b", password: "long-enough-value", role: "VIEWER" }))).error).toContain("username");
+    expect((await createUserAction(idle, form({ username: "ada", password: "short", role: "VIEWER" }))).error).toContain("12 to 72");
+    expect((await createUserAction(idle, form({ username: "ada", password: "long-enough-value", role: "OWNER" }))).error).toBe("Choose a role.");
+    expect((await updateUserAction("u1", idle, form({ role: "ADMIN", enabled: "true", password: "short" }))).error).toContain("12 to 72");
+    expect(api.createUser).not.toHaveBeenCalled();
+    expect(api.updateUser).not.toHaveBeenCalled();
+  });
 });
 
 describe("validation", () => {

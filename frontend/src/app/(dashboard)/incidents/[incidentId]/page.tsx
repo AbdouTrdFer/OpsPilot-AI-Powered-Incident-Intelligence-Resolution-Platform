@@ -11,6 +11,7 @@ import { RelatedPanel } from "@/components/related-panel";
 import { Skeleton } from "@/components/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, humanize, nextStatus } from "@/lib/format";
+import { allows, currentUser } from "@/lib/user";
 import { EVIDENCE_TYPES, type Evidence, type Incident, type IncidentEvent } from "@/lib/types";
 
 export default function IncidentPage(props: PageProps<"/incidents/[incidentId]">) {
@@ -50,6 +51,7 @@ async function IncidentDetail({ params }: { params: Promise<{ incidentId: string
   }
 
   const target = nextStatus(incident.status);
+  const canRespond = allows(await currentUser(), "RESPONDER");
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -106,7 +108,7 @@ async function IncidentDetail({ params }: { params: Promise<{ incidentId: string
               ))}
             </ul>
           )}
-          {incident.status !== "RESOLVED" && (
+          {canRespond && incident.status !== "RESOLVED" && (
             <details className="rounded-md border border-dashed border-slate-300 p-3">
               <summary className="cursor-pointer text-sm font-medium">Add evidence</summary>
               <ActionForm action={addEvidenceAction.bind(null, incident.id)} submitLabel="Attach evidence" resetOnSuccess className="mt-3 space-y-3">
@@ -139,16 +141,19 @@ async function IncidentDetail({ params }: { params: Promise<{ incidentId: string
               <li key={event.id} className="text-sm">
                 <div className="text-xs text-slate-500">
                   {formatDateTime(event.occurredAt)} · {humanize(event.type)}
+                  {event.actor && ` · ${event.actor}`}
                 </div>
                 <div className="text-slate-800">{event.summary}</div>
               </li>
             ))}
           </ol>
-          <ActionForm action={addNoteAction.bind(null, incident.id)} submitLabel="Add note" resetOnSuccess>
-            <Field label="Investigation note">
-              <TextArea name="note" required maxLength={2000} placeholder="What did you check or change?" />
-            </Field>
-          </ActionForm>
+          {canRespond && (
+            <ActionForm action={addNoteAction.bind(null, incident.id)} submitLabel="Add note" resetOnSuccess>
+              <Field label="Investigation note">
+                <TextArea name="note" required maxLength={2000} placeholder="What did you check or change?" />
+              </Field>
+            </ActionForm>
+          )}
         </section>
       </div>
 
@@ -157,6 +162,8 @@ async function IncidentDetail({ params }: { params: Promise<{ incidentId: string
           <h2 className="font-semibold">Lifecycle</h2>
           {target === null ? (
             <p className="text-sm text-slate-500">This incident is resolved. Resolved incidents feed similar-incident search.</p>
+          ) : !canRespond ? (
+            <p className="text-sm text-slate-500">Responders move this incident forward. Your role is read-only.</p>
           ) : (
             <ActionForm
               action={transitionIncidentAction.bind(null, incident.id)}

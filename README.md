@@ -21,12 +21,14 @@ their sources and always stay suggestions for a human to validate.
 | AI analysis | Claude (`claude-opus-5-5`) via the official Anthropic Java SDK with structured outputs, citation validation, guardrails, prompt-injection escaping, a concurrency bulkhead and a deterministic rule-based fallback; human feedback loop; offline evaluation harness |
 | Dashboard | Next.js 16 app: incident list and filters, incident detail with evidence, timeline, lifecycle actions, analysis panel, related knowledge, services and runbooks |
 | Persistence | Oracle AI Database with Flyway migrations, one transaction per use case, optimistic locking (`409` instead of lost updates), readiness tied to the database |
+| Access control | Sign-in with immediate revocation, `ADMIN` / `RESPONDER` / `VIEWER` roles enforced by the API, user administration, and the responsible user on every timeline entry |
 | Operations | RFC 9457 problem details, `X-Request-Id` correlation, OpenAPI/Swagger UI, health probes, Micrometer meters, hardened containers, Compose stack |
 | Quality | Backend unit/integration tests with a JaCoCo gate (90% line / 80% branch), frontend vitest, Playwright end-to-end smoke test, two k6 scenarios, CI for both apps, Dependabot |
 
 Data lives in Oracle, survives restarts and can be shared by several backend replicas (see
-[ADR 0004](docs/adr/0004-oracle-persistence.md)). Authentication is not implemented yet; do not
-expose OpsPilot outside a trusted network.
+[ADR 0004](docs/adr/0004-oracle-persistence.md)). Everyone signs in, and roles decide what they can
+change (see [ADR 0005](docs/adr/0005-sessions-and-roles.md)). Put a TLS reverse proxy with rate limiting
+in front before exposing OpsPilot beyond a trusted network.
 
 ## Architecture
 
@@ -60,7 +62,7 @@ details stay on the server. Details:
 ### With Docker Compose
 
 ```bash
-node scripts/setup-env.mjs    # creates .env with random local passwords
+node scripts/setup-env.mjs    # creates .env with random local passwords, including the admin's
 docker compose up --build     # Oracle, API and dashboard; the first start takes a few minutes
 node scripts/seed-demo.mjs    # optional demo data
 ```
@@ -79,8 +81,8 @@ The `local` profile replaces Oracle with an H2 file database in Oracle mode (`ba
 same repositories and migrations. It is for development only.
 
 ```bash
+export OPSPILOT_ADMIN_PASSWORD="$(sed -n 's/^OPSPILOT_ADMIN_PASSWORD=//p' .env)"   # after setup-env.mjs
 cd backend && SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
-# Windows PowerShell: $env:SPRING_PROFILES_ACTIVE='local'; .\mvnw.cmd spring-boot:run
 ```
 
 ```bash
@@ -114,7 +116,7 @@ recorded on every analysis and in the `opspilot.analysis.tokens` meter.
 | --- | --- |
 | Backend tests and coverage gate | `cd backend && ./mvnw verify` (report: `target/site/jacoco/index.html`); with Docker running this includes the persistence tests on real Oracle |
 | Frontend checks | `cd frontend && npm run lint && npm run typecheck && npm test && npm run build` |
-| End-to-end smoke (stack running) | `cd frontend && npm run e2e -- http://localhost:3000` (needs Playwright + Chromium) |
+| End-to-end (stack running) | `cd frontend`, then `npm run e2e`, `npm run e2e:edge` and `npm run e2e:roles` (needs Playwright + Chromium) |
 | AI regression evaluation | part of `./mvnw verify` (`RuleBasedEvaluationTests`); live Claude: `OPSPILOT_LLM_EVAL=true ./mvnw test -Dtest=ClaudeLiveEvaluationTests` (paid) |
 | Load | `k6 run load-tests/k6/incident-lifecycle.js` and `load-tests/k6/incident-analysis.js` |
 
@@ -133,11 +135,11 @@ compose.yaml   Oracle + backend + dashboard stack
 
 ## Roadmap
 
-1. Authentication, teams and role-based access.
-2. Telemetry ingestion (alerts and deploy webhooks) to attach evidence automatically.
-3. Semantic retrieval with Oracle AI Vector Search once evaluation shows TF-IDF is the bottleneck.
-4. Streaming analysis responses and asynchronous analysis jobs.
-5. OCI deployment with observability dashboards.
+1. Telemetry ingestion (alerts and deploy webhooks) to attach evidence automatically.
+2. Semantic retrieval with Oracle AI Vector Search once evaluation shows TF-IDF is the bottleneck.
+3. Streaming analysis responses and asynchronous analysis jobs.
+4. OCI deployment with observability dashboards.
+5. Company sign-in (OIDC) and teams.
 
 AI output is presented as hypotheses with supporting evidence and human review, never as an
 autonomous operational decision. OpsPilot does not execute remediation.

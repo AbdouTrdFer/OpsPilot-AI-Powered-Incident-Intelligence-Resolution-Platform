@@ -11,6 +11,7 @@
     "test": "vitest run",
     "e2e": "node e2e/smoke.mjs",
     "e2e:edge": "node e2e/edge-cases.mjs",
+    "e2e:roles": "node e2e/roles.mjs",
     "demo": "node e2e/demo.mjs"
   },
   "dependencies": {

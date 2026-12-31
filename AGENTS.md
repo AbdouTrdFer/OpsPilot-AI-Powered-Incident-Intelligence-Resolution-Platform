@@ -45,7 +45,7 @@ AI output must be presented as a hypothesis, not guaranteed truth. Show confiden
 
 ## Current Repository State
 
-The core incident workflow, the AI analysis slice, the dashboard and Oracle persistence are implemented; authentication is not. Inspect the repository before every task and treat the codebase as the source of truth. Do not claim that planned components are already implemented.
+The core incident workflow, the AI analysis slice, the dashboard, Oracle persistence, and sign-in with roles are implemented; telemetry ingestion is not. Inspect the repository before every task and treat the codebase as the source of truth. Do not claim that planned components are already implemented.
 
 Implemented:
 
@@ -53,7 +53,7 @@ Implemented:
 - `frontend/` Next.js dashboard that talks to the API only from the server.
 - Compose stack (Oracle + backend + dashboard), CI for both apps with an end-to-end smoke test, JaCoCo coverage gate, k6 scenarios, demo seed script.
 
-Not implemented: authentication and roles, telemetry ingestion, embeddings/vector search, the investigation agent, OCI deployment.
+Not implemented: telemetry ingestion, embeddings/vector search, the investigation agent, OCI deployment.
 
 Key documents: `docs/architecture/ai-analysis.md`, `docs/architecture/frontend.md`, `docs/api-reference.md`, `docs/development.md`, `docs/adr/`.
 
@@ -246,7 +246,7 @@ A task is complete only when:
 
 ## Immediate Next Milestone
 
-Authentication and roles (ADMIN, RESPONDER, VIEWER) in the API and the dashboard, then telemetry ingestion through an authenticated alert webhook. Schema changes follow `docs/development.md`, "Changing the database schema". Keep every AI change behind the evaluation harness (`docs/development.md`, "Changing the AI analysis").
+Telemetry ingestion through an authenticated alert webhook that creates incidents and attaches evidence without duplicates. New endpoints must fit the rules in `access/SecurityConfiguration` and be added to `RoleAuthorizationIntegrationTests`. Schema changes follow `docs/development.md`, "Changing the database schema". Keep every AI change behind the evaluation harness (`docs/development.md`, "Changing the AI analysis").
 
 ## Code Review Rules
 

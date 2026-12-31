@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createRunbookAction } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { Allowed } from "@/components/allowed";
 import { ApiErrorNotice } from "@/components/api-error";
 import { Field, Select, TextArea, TextInput } from "@/components/fields";
 import { Skeleton } from "@/components/skeleton";
@@ -21,12 +22,14 @@ export default function RunbooksPage(props: PageProps<"/runbooks">) {
           <RunbookList searchParams={props.searchParams} />
         </Suspense>
       </div>
-      <aside className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold">New runbook</h2>
-        <Suspense fallback={<Skeleton label="Loading form…" />}>
-          <NewRunbookForm />
-        </Suspense>
-      </aside>
+      <Suspense fallback={null}>
+        <Allowed role="RESPONDER">
+          <aside className="space-y-3 self-start rounded-lg border border-slate-200 bg-white p-5">
+            <h2 className="font-semibold">New runbook</h2>
+            <NewRunbookForm />
+          </aside>
+        </Allowed>
+      </Suspense>
     </section>
   );
 }

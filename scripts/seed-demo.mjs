@@ -6,22 +6,15 @@
 // Creates three services, four runbooks, five resolved historical incidents and two active
 // incidents with evidence and notes, so similar-incident search, runbook recommendations and
 // analysis have something to work with. Run it once per database.
+// Signs in as the administrator (OPSPILOT_ADMIN_PASSWORD, or .env). With OPSPILOT_DEMO_PASSWORD it
+// also creates the accounts "responder" and "viewer".
 // Services that already exist (same name) are reused, so re-running adds incidents but no
 // duplicate services.
 
-const api = (process.argv[2] ?? process.env.OPSPILOT_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
+import { connect, setting } from "./lib/api.mjs";
 
-async function call(method, path, body) {
-  const response = await fetch(`${api}${path}`, {
-    method,
-    headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!response.ok) {
-    throw new Error(`${method} ${path} -> ${response.status} ${await response.text()}`);
-  }
-  return response.json();
-}
+const api = (process.argv[2] ?? process.env.OPSPILOT_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
+const call = await connect(api);
 
 const services = [
   { name: "checkout-api", description: "Cart checkout and payment orchestration" },
@@ -95,6 +88,15 @@ const active = [
     investigate: false,
   },
 ];
+
+const demoPassword = setting("OPSPILOT_DEMO_PASSWORD");
+if (demoPassword) {
+  const known = new Set((await call("GET", "/api/v1/users")).map((user) => user.username));
+  for (const [username, displayName, role] of [["responder", "Rania Responder", "RESPONDER"], ["viewer", "Victor Viewer", "VIEWER"]]) {
+    if (!known.has(username)) await call("POST", "/api/v1/users", { username, displayName, role, password: demoPassword });
+  }
+  console.log("users: responder, viewer (password: OPSPILOT_DEMO_PASSWORD)");
+}
 
 const existing = await call("GET", "/api/v1/services");
 const ids = new Map(existing.map((service) => [service.name, service.id]));

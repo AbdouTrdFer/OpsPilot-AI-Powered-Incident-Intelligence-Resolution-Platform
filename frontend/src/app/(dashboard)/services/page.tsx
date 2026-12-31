@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { registerServiceAction } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { Allowed } from "@/components/allowed";
 import { ApiErrorNotice } from "@/components/api-error";
 import { Field, TextInput } from "@/components/fields";
 import { Skeleton } from "@/components/skeleton";
@@ -21,17 +22,21 @@ export default function ServicesPage() {
           <ServiceList />
         </Suspense>
       </div>
-      <aside className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold">Register a service</h2>
-        <ActionForm action={registerServiceAction} submitLabel="Register" resetOnSuccess>
-          <Field label="Name">
-            <TextInput name="name" required maxLength={100} placeholder="payments-api" />
-          </Field>
-          <Field label="Description">
-            <TextInput name="description" maxLength={500} />
-          </Field>
-        </ActionForm>
-      </aside>
+      <Suspense fallback={null}>
+        <Allowed role="ADMIN">
+          <aside className="space-y-3 self-start rounded-lg border border-slate-200 bg-white p-5">
+            <h2 className="font-semibold">Register a service</h2>
+            <ActionForm action={registerServiceAction} submitLabel="Register" resetOnSuccess>
+              <Field label="Name">
+                <TextInput name="name" required maxLength={100} placeholder="payments-api" />
+              </Field>
+              <Field label="Description">
+                <TextInput name="description" maxLength={500} />
+              </Field>
+            </ActionForm>
+          </aside>
+        </Allowed>
+      </Suspense>
     </section>
   );
 }

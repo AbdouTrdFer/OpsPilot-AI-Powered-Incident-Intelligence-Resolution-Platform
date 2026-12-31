@@ -17,6 +17,7 @@ How to work on OpsPilot and how a change is validated before it is merged.
 ```bash
 # terminal 1: API on :8080 (rule-based analysis unless OPSPILOT_AI_PROVIDER=anthropic)
 # "local" uses an H2 file in backend/data/ instead of Oracle; delete that folder for a clean start.
+node scripts/setup-env.mjs && set -a && . ./.env && set +a     # admin password for the first sign-in
 cd backend && SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 
 # terminal 2: dashboard on :3000 with hot reload
@@ -135,6 +136,8 @@ OPSPILOT_TEST_DB_URL="jdbc:tc:oracle:23.26.4-slim-faststart:///FREEPDB1" ./mvnw 
 | --- | --- |
 | Dashboard shows "The OpsPilot API could not be reached" | Backend not running or `OPSPILOT_API_URL` wrong. Check `curl localhost:8080/actuator/health`. |
 | Backend fails to start: `Could not resolve placeholder 'OPSPILOT_DB_PASSWORD'` | No database configured. Use the `local` profile or set the Oracle variables from `.env`. |
+| Sign-in fails with the password from `.env` | The administrator is created once, with the password set at that time. Change it on the Users page, or start with an empty database. |
+| Sign-in seems to work but returns to the sign-in page | The browser dropped the `Secure` cookie because the dashboard was opened over plain HTTP on an address other than `localhost`. Use HTTPS, or set `OPSPILOT_COOKIE_SECURE=false` on a test network. |
 | Backend fails with `ORA-01017` after changing `.env` | The password only applies when the volume is first created. Restore the old value, or delete the data with `docker compose down --volumes`. |
 | `Found more than one migration with version …` | Leftover build output from another branch. Run `./mvnw clean`. |
 | `409 Concurrent update` | Someone else changed the same incident or runbook first. Reload and decide again; nothing was overwritten. |

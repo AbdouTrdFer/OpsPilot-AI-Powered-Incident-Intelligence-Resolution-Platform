@@ -193,4 +193,4 @@ generator.
 - An analysis is written to Oracle when it finishes; a run that is interrupted by a restart leaves no record.
 - Analyses run synchronously in the request; very long model calls hold a web thread until the
   timeout. An asynchronous job model is a candidate once persistence exists.
-- There is no authentication yet, so feedback is anonymous.
+- Feedback itself carries no name, but the timeline records who submitted it.

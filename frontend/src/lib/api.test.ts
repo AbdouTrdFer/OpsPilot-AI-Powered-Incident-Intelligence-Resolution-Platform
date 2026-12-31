@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("./session", () => ({ sessionToken: vi.fn(async () => undefined) }));
+
 import { api, ApiError, apiBaseUrl, incidentQueryString } from "./api";
+import { sessionToken } from "./session";
 
 function mockFetch(status: number, body: unknown) {
-  const fetchMock = vi.fn().mockResolvedValue(
-    new Response(body === undefined ? null : JSON.stringify(body), {
-      status,
-      headers: { "Content-Type": "application/json" },
-    }),
+  const fetchMock = vi.fn().mockImplementation(
+    async () =>
+      new Response(body === undefined ? null : JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      }),
   );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -37,6 +41,16 @@ describe("incidentQueryString", () => {
 });
 
 describe("api", () => {
+  it("acts as the signed-in user", async () => {
+    const fetchMock = mockFetch(200, []);
+    await api.listServices();
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty("Authorization");
+
+    vi.mocked(sessionToken).mockResolvedValueOnce("token-1");
+    await api.listServices();
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer token-1");
+  });
+
   it("sends JSON bodies with the right method and path", async () => {
     vi.stubEnv("OPSPILOT_API_URL", "http://api.test");
     const fetchMock = mockFetch(201, { id: "e1" });

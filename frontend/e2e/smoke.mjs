@@ -3,13 +3,12 @@
 //   OPSPILOT_API_URL=http://localhost:8080 npm run build && npm start   # dashboard on :3000
 //   node e2e/smoke.mjs [baseUrl] [screenshotDir]
 //
-// Drives the full responder flow in Chromium: register a service, write a runbook, resolve a past
+// Signs in as the administrator (OPSPILOT_ADMIN_PASSWORD, or .env) and drives the full responder
+// flow in Chromium: register a service, write a runbook, resolve a past
 // incident, declare a new one, attach evidence, add a note, run analysis, review it and resolve.
 // Exits non-zero on the first failed step. Requires the `playwright` package and a Chromium build.
-import { createRequire } from "node:module";
-
-// require() so a globally installed Playwright (NODE_PATH) works as well as a local one.
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { administrator } from "../../scripts/lib/api.mjs";
+import { chromium, signIn } from "./lib/browser.mjs";
 
 const baseUrl = (process.argv[2] ?? "http://localhost:3000").replace(/\/+$/, "");
 const screenshotDir = process.argv[3];
@@ -36,6 +35,9 @@ const shot = async (name) => {
 };
 
 try {
+  await signIn(page, baseUrl, administrator());
+  step("sign in");
+
   await page.goto(`${baseUrl}/services`);
   await page.getByLabel("Name").fill(serviceName);
   await page.getByLabel("Description").fill("Customer checkout and payment orchestration");

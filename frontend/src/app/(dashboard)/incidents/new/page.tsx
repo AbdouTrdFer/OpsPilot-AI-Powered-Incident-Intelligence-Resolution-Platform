@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createIncidentAction } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
+import { Allowed } from "@/components/allowed";
 import { ApiErrorNotice } from "@/components/api-error";
 import { Field, Select, TextArea, TextInput } from "@/components/fields";
 import { Skeleton } from "@/components/skeleton";
@@ -17,7 +18,9 @@ export default function NewIncidentPage() {
     <section className="mx-auto max-w-2xl space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Declare an incident</h1>
       <Suspense fallback={<Skeleton label="Loading services…" />}>
-        <NewIncidentForm />
+        <Allowed role="RESPONDER" otherwise={<p className="text-sm text-slate-600">Your role can read incidents but not declare them.</p>}>
+          <NewIncidentForm />
+        </Allowed>
       </Suspense>
     </section>
   );

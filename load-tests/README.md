@@ -25,9 +25,11 @@ Start OpsPilot:
 docker compose up --build
 ```
 
-Run the default one-minute scenario from another terminal:
+Run the default one-minute scenario from another terminal. The scripts sign in as the administrator,
+so export the password from `.env` first:
 
 ```bash
+export OPSPILOT_ADMIN_PASSWORD="$(sed -n 's/^OPSPILOT_ADMIN_PASSWORD=//p' .env)"
 k6 run load-tests/k6/incident-lifecycle.js
 ```
 

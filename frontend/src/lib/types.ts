@@ -1,5 +1,6 @@
 // Types mirroring the OpsPilot REST API (see /v3/api-docs on the backend).
 
+export type Role = "ADMIN" | "RESPONDER" | "VIEWER";
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type IncidentStatus = "OPEN" | "INVESTIGATING" | "RESOLVED";
 export type EvidenceType = "ALERT" | "LOG" | "METRIC" | "TRACE" | "DEPLOYMENT" | "CONFIG_CHANGE" | "OTHER";
@@ -14,6 +15,7 @@ export type AnalysisOutcome = "GENERATED" | "FALLBACK";
 export type FeedbackVerdict = "ACCEPTED" | "PARTIALLY_HELPFUL" | "REJECTED";
 export type SourceKind = "EVIDENCE" | "NOTE" | "SIMILAR_INCIDENT" | "RUNBOOK";
 
+export const ROLES: Role[] = ["VIEWER", "RESPONDER", "ADMIN"];
 export const SEVERITIES: Severity[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 export const STATUSES: IncidentStatus[] = ["OPEN", "INVESTIGATING", "RESOLVED"];
 export const EVIDENCE_TYPES: EvidenceType[] = [
@@ -25,6 +27,21 @@ export const EVIDENCE_TYPES: EvidenceType[] = [
   "CONFIG_CHANGE",
   "OTHER",
 ];
+
+export interface User {
+  id: string;
+  username: string;
+  displayName: string;
+  role: Role;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export interface Login {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
 
 export interface MonitoredService {
   id: string;
@@ -60,6 +77,8 @@ export interface IncidentEvent {
   previousStatus: IncidentStatus | null;
   currentStatus: IncidentStatus;
   summary: string;
+  /** Username, or null for entries recorded before sign-in existed. */
+  actor: string | null;
   occurredAt: string;
 }
 

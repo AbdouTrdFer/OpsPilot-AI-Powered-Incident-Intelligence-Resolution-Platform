@@ -33,6 +33,9 @@ services:
       OPSPILOT_DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
       OPSPILOT_DB_USERNAME: ${OPSPILOT_DB_USERNAME:-opspilot}
       OPSPILOT_DB_PASSWORD: ${OPSPILOT_DB_PASSWORD:?Set OPSPILOT_DB_PASSWORD in .env}
+      OPSPILOT_ADMIN_USERNAME: ${OPSPILOT_ADMIN_USERNAME:-admin}
+      OPSPILOT_ADMIN_PASSWORD: ${OPSPILOT_ADMIN_PASSWORD:?Set OPSPILOT_ADMIN_PASSWORD in .env}
+      OPSPILOT_SESSION_TTL: ${OPSPILOT_SESSION_TTL:-12h}
       OPSPILOT_AI_PROVIDER: ${OPSPILOT_AI_PROVIDER:-none}
       # Passed through from your shell or .env; never written into the image.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -66,6 +69,7 @@ services:
     environment:
       # Server-side only: the browser never calls the API directly.
       OPSPILOT_API_URL: http://backend:8080
+      OPSPILOT_COOKIE_SECURE: ${OPSPILOT_COOKIE_SECURE:-true}
     depends_on:
       backend:
         condition: service_healthy
