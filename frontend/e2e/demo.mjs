@@ -86,6 +86,9 @@ async function caption(step, title, text, hold = 4200) {
   await pause(hold);
 }
 
+const hideCaption = () =>
+  page.evaluate(() => document.getElementById("demo-caption")?.style.setProperty("opacity", "0"));
+
 // Scroll so the element sits near the top, leaving the bottom of the screen to the caption.
 async function reveal(locator) {
   await locator.evaluate((el) => {
@@ -205,7 +208,8 @@ const section = (name) => page.locator("section").filter({ has: page.getByRole("
 
 async function signInAs(username) {
   await type(page.getByLabel("Username"), username);
-  await type(page.getByLabel("Password"), demoPassword);
+  await click(page.getByLabel("Password"));
+  await page.getByLabel("Password").fill(demoPassword);
   await click(page.getByRole("button", { name: "Sign in" }));
   await page.getByRole("button", { name: "Sign out" }).waitFor();
   await settle();
@@ -258,12 +262,12 @@ try {
   if (repeated.some((alert) => alert.outcome !== "DUPLICATE")) throw new Error("the repeated alert was not recognised");
   await pause(3500);
   await hideRequest();
+  await hideCaption();
 
   // 4. Incident page
   await click(incidentLink);
   await page.waitForURL(/\/incidents\/[0-9a-f-]{36}$/);
   await settle();
-  const incidentUrl = page.url();
   await highlight(section(/^Evidence/));
   await caption(4, "The alerts are already attached as evidence",
     "Responders add logs, metrics, traces and deployments next to them.", 4500);
@@ -271,7 +275,8 @@ try {
   await click(page.getByRole("button", { name: "Start investigating" }));
   await page.getByRole("button", { name: "Resolve incident" }).waitFor();
   const note = page.getByLabel("Investigation note");
-  await note.scrollIntoViewIfNeeded();
+  await reveal(section("Timeline"));
+  await caption(4, "Rania takes the incident", "Notes capture what was checked, and become input for the analysis.", 800);
   await type(note, "Processor status page confirms degraded performance");
   await click(page.getByRole("button", { name: "Add note" }));
   await page.getByText("Processor status page confirms").first().waitFor();
@@ -284,7 +289,7 @@ try {
   const related = page.locator("aside");
   await highlight(related.locator("section").nth(1));
   await caption(5, "Has this happened before?",
-    "OpsPilot ranks resolved incidents by similarity and shows how each one was fixed. Here: a failover to the second processor.", 5000);
+    "OpsPilot ranks resolved incidents by similarity and shows how each one was fixed. Here: a failover to the secondary processor.", 5000);
   await highlight(related.locator("section").nth(2));
   await caption(5, "Which runbook applies?",
     "Runbooks are ranked against the incident, so the right procedure is one click away.", 4000);
@@ -341,16 +346,18 @@ try {
   await clearHighlight();
 
   // 10. Roles
+  await hideCaption();
   await click(page.getByRole("button", { name: "Sign out" }));
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
   await settle();
   await caption(10, "What a viewer sees", "Victor may follow incidents, but not change them.", 300);
   await signInAs("viewer");
-  await page.goto(incidentUrl);
+  await click(page.getByRole("link", { name: "Search latency spike with pod restarts" }));
+  await page.waitForURL(/\/incidents\/[0-9a-f-]{36}$/);
   await settle();
   await highlight(page.getByText("Your role is read-only").locator(".."));
   await caption(10, "Read-only, everywhere",
-    "The same incident without any actions. If a viewer calls the API directly, it answers 403.", 5000);
+    "Viewers see the whole incident without any actions. If they call the API directly, it answers 403.", 5000);
   await clearHighlight();
 
   await card(

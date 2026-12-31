@@ -10,7 +10,7 @@
 // Needs Java 17+ and Node.js 20.9+; works on Windows, macOS and Linux. Both servers only accept
 // connections from this machine. If port 8080 or 3000 is taken, the next free one is used.
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,21 +47,20 @@ function newestChange(target) {
 }
 
 const outdated = (artifact, sources) =>
-  has("--rebuild") || !artifact || !existsSync(artifact) || Math.max(...sources.map(newestChange)) > statSync(artifact).mtimeMs;
+  has("--rebuild") || !existsSync(artifact) || Math.max(...sources.map(newestChange)) > statSync(artifact).mtimeMs;
 
 function buildBackend() {
-  const target = path.join(backend, "target");
-  const findJar = () => {
-    const name = existsSync(target) && readdirSync(target).find((file) => /^opspilot-backend-.*\.jar$/.test(file));
-    return name ? path.join(target, name) : undefined;
-  };
-  if (outdated(findJar(), [path.join(backend, "src", "main"), path.join(backend, "pom.xml")])) {
-    run(`${windows ? ".\\mvnw.cmd" : "sh ./mvnw"} -q -DskipTests clean package`, backend);
-  }
-  // Run a copy, so a later build does not replace the file under the running process.
-  mkdirSync(data, { recursive: true });
+  // Run a copy, so a later build does not replace the file under the running process. The stamp
+  // records when it was built: the jar itself carries a fixed timestamp to be reproducible.
   const copy = path.join(data, "opspilot-backend.jar");
-  copyFileSync(findJar(), copy);
+  const stamp = path.join(data, "backend-built");
+  if (!existsSync(copy) || outdated(stamp, [path.join(backend, "src", "main"), path.join(backend, "pom.xml")])) {
+    run(`${windows ? ".\\mvnw.cmd" : "sh ./mvnw"} -q -DskipTests clean package`, backend);
+    const target = path.join(backend, "target");
+    const jar = readdirSync(target).find((file) => /^opspilot-backend-.*\.jar$/.test(file));
+    copyFileSync(path.join(target, jar), copy);
+    writeFileSync(stamp, new Date().toISOString());
+  }
   return copy;
 }
 
@@ -149,6 +148,7 @@ const settings = Object.fromEntries(readFileSync(path.join(root, ".env"), "utf8"
   .map((line) => line.match(/^([A-Z][A-Z0-9_]*)=(.+)$/)).filter(Boolean).map((match) => [match[1], match[2].trim()]));
 const environment = { ...settings, ...process.env };
 
+mkdirSync(data, { recursive: true });
 const jar = buildBackend();
 const server = buildDashboard();
 if (has("--reset")) {

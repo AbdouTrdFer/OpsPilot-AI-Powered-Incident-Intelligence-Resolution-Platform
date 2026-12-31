@@ -3,13 +3,13 @@
 > From incident detection to intelligent resolution.
 
 OpsPilot is an incident intelligence and resolution platform for DevOps engineers, SREs and
-software teams. Responders record incidents, evidence and notes; OpsPilot finds similar resolved
+software teams. Monitoring alerts open incidents, and responders add evidence and notes; OpsPilot finds similar resolved
 incidents and matching runbooks, and asks Claude for **evidence-grounded hypotheses** that cite
 their sources and always stay suggestions for a human to validate.
 
 [![Incident page with AI analysis, similar incidents and runbook recommendations](docs/images/dashboard-incident-analysis.png)](docs/demo/README.md)
 
-**▶ [Watch the 2-minute product demo](docs/demo/opspilot-demo.mp4)** · [scenes and narration](docs/demo/README.md)
+**▶ [Watch the 3-minute product demo](docs/demo/opspilot-demo.mp4)** · [scenes and narration](docs/demo/README.md)
 
 ## What works today
 
@@ -24,7 +24,7 @@ their sources and always stay suggestions for a human to validate.
 | Alert ingestion | Authenticated webhook for Alertmanager and Grafana that opens incidents and attaches alerts as evidence, safe against repeated and simultaneous deliveries |
 | Access control | Sign-in with immediate revocation, `ADMIN` / `RESPONDER` / `VIEWER` roles enforced by the API, user administration, and the responsible user on every timeline entry |
 | Operations | RFC 9457 problem details, `X-Request-Id` correlation, OpenAPI/Swagger UI, health probes, Micrometer meters, hardened containers, Compose stack |
-| Quality | Backend unit/integration tests with a JaCoCo gate (90% line / 80% branch), frontend vitest, Playwright end-to-end smoke test, two k6 scenarios, CI for both apps, Dependabot |
+| Quality | Backend unit/integration tests with a JaCoCo gate (90% line / 80% branch), frontend vitest, four Playwright end-to-end suites, two k6 scenarios; CI runs all of it, including the complete Compose stack on Oracle; Dependabot |
 
 Data lives in Oracle, survives restarts and can be shared by several backend replicas (see
 [ADR 0004](docs/adr/0004-oracle-persistence.md)). Everyone signs in, and roles decide what they can
@@ -38,6 +38,8 @@ Browser ──► Next.js dashboard (Server Components + Server Actions)
                 │  server-side fetch, OPSPILOT_API_URL
                 ▼
         Spring Boot modular monolith (Java 17)
+          ├─ access           sign-in, sessions, roles, users
+          ├─ alerting         Alertmanager/Grafana webhook ◄── monitoring
           ├─ servicecatalog   monitored services
           ├─ incident         incidents, lifecycle, notes, evidence, timeline
           ├─ runbook          runbooks
@@ -57,7 +59,7 @@ details stay on the server. Details:
 - [docs/api-reference.md](docs/api-reference.md) — every endpoint, conventions and a curl walkthrough
 - [docs/alerting.md](docs/alerting.md) — connect Alertmanager or Grafana
 - [docs/adr](docs/adr) — architecture decision records
-- [docs/review-guide.md](docs/review-guide.md) — how to review the AI intelligence and dashboard work, what was and was not verified
+- [docs/review-guide.md](docs/review-guide.md) — suggested reading order, what was and was not verified
 
 ## Quick start
 
@@ -77,23 +79,28 @@ Dashboard: <http://localhost:3000> · API: <http://localhost:8080> · Swagger UI
 
 ### Without Docker
 
-Requirements: Java 17+, Node.js 20.9+ (26 LTS recommended). No Maven installation is needed.
-
-The `local` profile replaces Oracle with an H2 file database in Oracle mode (`backend/data/`), using the
-same repositories and migrations. It is for development only.
+Requirements: Java 17+ and Node.js 20.9+ (26 LTS recommended). Works on Windows, macOS and Linux.
 
 ```bash
-export OPSPILOT_ADMIN_PASSWORD="$(sed -n 's/^OPSPILOT_ADMIN_PASSWORD=//p' .env)"   # after setup-env.mjs
-cd backend && SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
+node scripts/start-local.mjs
 ```
 
-```bash
-cd frontend && npm install && npm run dev     # http://localhost:3000
-```
+This creates `.env`, builds and starts the API and the dashboard, adds demo data on the first start, and
+prints the addresses. The first start takes a few minutes, later ones about 20 seconds. Ctrl+C stops
+everything and keeps the data; `--reset` starts over with an empty database.
 
-```bash
-node scripts/seed-demo.mjs
-```
+An H2 file database in Oracle mode (`backend/data/`) stands in for Oracle, with the same repositories and
+migrations. It is for demos and development only.
+
+### Signing in
+
+| User | Role | Password in `.env` |
+| --- | --- | --- |
+| `admin` | `ADMIN` | `OPSPILOT_ADMIN_PASSWORD` |
+| `responder` (demo data) | `RESPONDER` | `OPSPILOT_DEMO_PASSWORD` |
+| `viewer` (demo data) | `VIEWER` | `OPSPILOT_DEMO_PASSWORD` |
+
+Then let an alert open an incident: `node scripts/send-alert.mjs`.
 
 ### Enabling Claude
 
@@ -121,6 +128,7 @@ recorded on every analysis and in the `opspilot.analysis.tokens` meter.
 | End-to-end (stack running) | `cd frontend`, then `npm run e2e`, `e2e:edge`, `e2e:roles` and `e2e:alerts` (needs Playwright + Chromium) |
 | AI regression evaluation | part of `./mvnw verify` (`RuleBasedEvaluationTests`); live Claude: `OPSPILOT_LLM_EVAL=true ./mvnw test -Dtest=ClaudeLiveEvaluationTests` (paid) |
 | Load | `k6 run load-tests/k6/incident-lifecycle.js` and `load-tests/k6/incident-analysis.js` |
+| Everything on the Compose stack | the "Full stack" workflow in GitHub Actions |
 
 See [docs/development.md](docs/development.md) for the full development and QA guide.
 
@@ -131,7 +139,7 @@ backend/       Spring Boot API (Java 17, Maven Wrapper)
 frontend/      Next.js dashboard
 docs/          architecture, API reference, ADRs, development guide
 load-tests/    k6 scenarios
-scripts/       local setup and demo data seeding
+scripts/       local setup and start, demo data, sample alerts
 compose.yaml   Oracle + backend + dashboard stack
 ```
 

@@ -64,7 +64,18 @@ jobs:
       - name: Install Playwright and FFmpeg
         run: |
           (cd frontend && npm install --no-save playwright && npx playwright install --with-deps chromium)
-          sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq ffmpeg fonts-inter
+          # Linux has no system UI font of its own; use Inter so that the recording is easy to read.
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="same"><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+            <alias binding="same"><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f && fc-match system-ui
 
       - name: Seed demo data
         run: node scripts/seed-demo.mjs
