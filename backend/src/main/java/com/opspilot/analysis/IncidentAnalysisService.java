@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Orchestrates one analysis run: assemble context, generate with the configured generator, apply
@@ -32,6 +33,7 @@ public class IncidentAnalysisService {
 	private final AnalysisRepository repository;
 	private final IncidentApplicationService incidents;
 	private final AnalysisMetrics metrics;
+	private final TransactionOperations transactions;
 
 	public IncidentAnalysisService(
 			AnalysisContextAssembler contextAssembler,
@@ -40,7 +42,8 @@ public class IncidentAnalysisService {
 			AnalysisGuardrails guardrails,
 			AnalysisRepository repository,
 			IncidentApplicationService incidents,
-			AnalysisMetrics metrics) {
+			AnalysisMetrics metrics,
+			TransactionOperations transactions) {
 		this.contextAssembler = contextAssembler;
 		this.fallbackGenerator = fallbackGenerator;
 		this.primaryGenerator = generators.stream()
@@ -51,6 +54,7 @@ public class IncidentAnalysisService {
 		this.repository = repository;
 		this.incidents = incidents;
 		this.metrics = metrics;
+		this.transactions = transactions;
 	}
 
 	public String activeProvider() {
@@ -66,6 +70,10 @@ public class IncidentAnalysisService {
 			fallbackGenerator.provider());
 	}
 
+	/**
+	 * Runs one analysis. A model call can take a minute or more, so no transaction is open while the
+	 * generator runs: only the finished record and its timeline entry are written, together.
+	 */
 	public IncidentAnalysis analyze(UUID incidentId) {
 		AnalysisContext context = contextAssembler.assemble(incidentId);
 		long started = System.nanoTime();
@@ -110,10 +118,12 @@ public class IncidentAnalysisService {
 			result.tokenUsage(),
 			Instant.now(),
 			null);
-		IncidentAnalysis saved = repository.save(analysis);
-		metrics.recordRun(saved);
-		incidents.recordActivity(incidentId, IncidentEventType.ANALYSIS_GENERATED, timelineSummary(saved));
-		return saved;
+		transactions.executeWithoutResult(transaction -> {
+			repository.save(analysis);
+			incidents.recordActivity(incidentId, IncidentEventType.ANALYSIS_GENERATED, timelineSummary(analysis));
+		});
+		metrics.recordRun(analysis);
+		return analysis;
 	}
 
 	static String timelineSummary(IncidentAnalysis analysis) {
@@ -139,12 +149,15 @@ public class IncidentAnalysisService {
 	public IncidentAnalysis recordFeedback(UUID analysisId, FeedbackVerdict verdict, String comment) {
 		IncidentAnalysis analysis = get(analysisId);
 		String normalizedComment = comment == null || comment.isBlank() ? null : comment.strip();
-		IncidentAnalysis reviewed = repository.save(
-			analysis.withFeedback(new AnalysisFeedback(verdict, normalizedComment, Instant.now())));
+		IncidentAnalysis reviewed = analysis.withFeedback(
+			new AnalysisFeedback(verdict, normalizedComment, Instant.now()));
+		transactions.executeWithoutResult(transaction -> {
+			repository.saveFeedback(reviewed);
+			incidents.recordActivity(analysis.incidentId(), IncidentEventType.ANALYSIS_REVIEWED,
+				"Analysis " + analysisId + " marked " + verdict
+					+ (normalizedComment == null ? "" : ": " + normalizedComment));
+		});
 		metrics.recordFeedback(verdict);
-		incidents.recordActivity(analysis.incidentId(), IncidentEventType.ANALYSIS_REVIEWED,
-			"Analysis " + analysisId + " marked " + verdict
-				+ (normalizedComment == null ? "" : ": " + normalizedComment));
 		return reviewed;
 	}
 

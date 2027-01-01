@@ -8,6 +8,15 @@ The project uses Semantic Versioning. While the major version is zero, minor rel
 
 ### Added
 
+#### Persistence
+
+- Oracle AI Database storage for services, incidents, timelines, evidence, runbooks and analyses, using Spring JDBC behind the existing repository interfaces and Flyway migrations (ADR 0004);
+- optimistic locking for incidents and runbooks: competing updates get `409 Concurrent update` instead of overwriting each other;
+- status changes, notes, evidence and analyses commit together with their timeline entry;
+- `503 Storage unavailable` problem details and a readiness probe that follow the database;
+- an Oracle service in Compose, `scripts/setup-env.mjs` for random local passwords and a `local` profile (H2 file) for machines without Docker;
+- a persistence contract that runs on H2 and on real Oracle (Testcontainers), and a CI job that runs the whole backend suite on Oracle.
+
 #### AI incident intelligence
 
 - evidence capture on incidents (`ALERT`, `LOG`, `METRIC`, `TRACE`, `DEPLOYMENT`, `CONFIG_CHANGE`, `OTHER`) and investigation notes on the timeline;
@@ -53,6 +62,8 @@ The project uses Semantic Versioning. While the major version is zero, minor rel
 
 ### Changed
 
+- the backend needs a database: set `OPSPILOT_DB_PASSWORD` for Oracle or use the `local` profile;
+- incident filtering and paging run in SQL, and blank optional descriptions are stored and returned as `null`;
 - the incident collection response now uses a page envelope instead of a bare JSON array;
 - project documentation now distinguishes implemented features from the planned architecture;
 - the incident timeline records notes, evidence, analyses and reviews in addition to lifecycle changes;

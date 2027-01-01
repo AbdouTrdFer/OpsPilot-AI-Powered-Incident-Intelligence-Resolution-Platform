@@ -20,12 +20,13 @@ their sources and always stay suggestions for a human to validate.
 | Knowledge | Runbooks with tags and service scoping; similar resolved incidents and runbook recommendations via TF-IDF retrieval |
 | AI analysis | Claude (`claude-opus-5-5`) via the official Anthropic Java SDK with structured outputs, citation validation, guardrails, prompt-injection escaping, a concurrency bulkhead and a deterministic rule-based fallback; human feedback loop; offline evaluation harness |
 | Dashboard | Next.js 16 app: incident list and filters, incident detail with evidence, timeline, lifecycle actions, analysis panel, related knowledge, services and runbooks |
+| Persistence | Oracle AI Database with Flyway migrations, one transaction per use case, optimistic locking (`409` instead of lost updates), readiness tied to the database |
 | Operations | RFC 9457 problem details, `X-Request-Id` correlation, OpenAPI/Swagger UI, health probes, Micrometer meters, hardened containers, Compose stack |
 | Quality | Backend unit/integration tests with a JaCoCo gate (90% line / 80% branch), frontend vitest, Playwright end-to-end smoke test, two k6 scenarios, CI for both apps, Dependabot |
 
-Storage is **in memory**: data is lost on restart and the backend runs as a single instance (see
-[ADR 0001](docs/adr/0001-defer-kubernetes-until-shared-persistence.md)). Authentication is not
-implemented yet; do not expose OpsPilot outside a trusted network.
+Data lives in Oracle, survives restarts and can be shared by several backend replicas (see
+[ADR 0004](docs/adr/0004-oracle-persistence.md)). Authentication is not implemented yet; do not
+expose OpsPilot outside a trusted network.
 
 ## Architecture
 
@@ -40,6 +41,9 @@ Browser ──► Next.js dashboard (Server Components + Server Actions)
           └─ analysis         retrieval (TF-IDF) ─► context assembly ─► generator ─► guardrails
                                                         │
                                    Claude via Anthropic SDK  or  rule-based fallback
+                │  Spring JDBC, Flyway migrations
+                ▼
+        Oracle AI Database
 ```
 
 The browser never calls the API directly, so the backend needs no public CORS exposure and API
@@ -56,10 +60,13 @@ details stay on the server. Details:
 ### With Docker Compose
 
 ```bash
-cp .env.example .env          # optional: enable Claude, see below
-docker compose up --build
+node scripts/setup-env.mjs    # creates .env with random local passwords
+docker compose up --build     # Oracle, API and dashboard; the first start takes a few minutes
 node scripts/seed-demo.mjs    # optional demo data
 ```
+
+Oracle needs about 2 GB of memory and a 1.3 GB image download. `docker compose down` keeps the data;
+`docker compose down --volumes` deletes it.
 
 Dashboard: <http://localhost:3000> · API: <http://localhost:8080> · Swagger UI:
 <http://localhost:8080/swagger-ui.html>
@@ -68,8 +75,12 @@ Dashboard: <http://localhost:3000> · API: <http://localhost:8080> · Swagger UI
 
 Requirements: Java 17+, Node.js 20.9+ (26 LTS recommended). No Maven installation is needed.
 
+The `local` profile replaces Oracle with an H2 file database in Oracle mode (`backend/data/`), using the
+same repositories and migrations. It is for development only.
+
 ```bash
-cd backend && ./mvnw spring-boot:run          # Windows: .\mvnw.cmd spring-boot:run
+cd backend && SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
+# Windows PowerShell: $env:SPRING_PROFILES_ACTIVE='local'; .\mvnw.cmd spring-boot:run
 ```
 
 ```bash
@@ -101,7 +112,7 @@ recorded on every analysis and in the `opspilot.analysis.tokens` meter.
 
 | What | Command |
 | --- | --- |
-| Backend tests and coverage gate | `cd backend && ./mvnw verify` (report: `target/site/jacoco/index.html`) |
+| Backend tests and coverage gate | `cd backend && ./mvnw verify` (report: `target/site/jacoco/index.html`); with Docker running this includes the persistence tests on real Oracle |
 | Frontend checks | `cd frontend && npm run lint && npm run typecheck && npm test && npm run build` |
 | End-to-end smoke (stack running) | `cd frontend && npm run e2e -- http://localhost:3000` (needs Playwright + Chromium) |
 | AI regression evaluation | part of `./mvnw verify` (`RuleBasedEvaluationTests`); live Claude: `OPSPILOT_LLM_EVAL=true ./mvnw test -Dtest=ClaudeLiveEvaluationTests` (paid) |
@@ -116,18 +127,17 @@ backend/       Spring Boot API (Java 17, Maven Wrapper)
 frontend/      Next.js dashboard
 docs/          architecture, API reference, ADRs, development guide
 load-tests/    k6 scenarios
-scripts/       demo data seeding
-compose.yaml   backend + dashboard stack
+scripts/       local setup and demo data seeding
+compose.yaml   Oracle + backend + dashboard stack
 ```
 
 ## Roadmap
 
-1. Oracle persistence with versioned migrations (unblocks multiple replicas).
-2. Authentication, teams and role-based access.
-3. Telemetry ingestion (alerts and deploy webhooks) to attach evidence automatically.
-4. Semantic retrieval with embeddings once evaluation shows TF-IDF is the bottleneck.
-5. Streaming analysis responses and asynchronous analysis jobs.
-6. OCI deployment with observability dashboards.
+1. Authentication, teams and role-based access.
+2. Telemetry ingestion (alerts and deploy webhooks) to attach evidence automatically.
+3. Semantic retrieval with Oracle AI Vector Search once evaluation shows TF-IDF is the bottleneck.
+4. Streaming analysis responses and asynchronous analysis jobs.
+5. OCI deployment with observability dashboards.
 
 AI output is presented as hypotheses with supporting evidence and human review, never as an
 autonomous operational decision. OpsPilot does not execute remediation.

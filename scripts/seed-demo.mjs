@@ -5,7 +5,7 @@
 //
 // Creates three services, four runbooks, five resolved historical incidents and two active
 // incidents with evidence and notes, so similar-incident search, runbook recommendations and
-// analysis have something to work with. Storage is in-memory: re-run after a backend restart.
+// analysis have something to work with. Run it once per database.
 // Services that already exist (same name) are reused, so re-running adds incidents but no
 // duplicate services.
 

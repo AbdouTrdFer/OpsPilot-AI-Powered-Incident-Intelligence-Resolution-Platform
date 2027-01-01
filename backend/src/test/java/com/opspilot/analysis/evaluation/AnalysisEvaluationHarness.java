@@ -37,6 +37,7 @@ import com.opspilot.servicecatalog.InMemoryMonitoredServiceRepository;
 import com.opspilot.servicecatalog.MonitoredService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
+import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -160,7 +161,7 @@ public final class AnalysisEvaluationHarness {
 		IncidentAnalysisService analyses = new IncidentAnalysisService(
 			new AnalysisContextAssembler(incidents, services, similar, new RunbookRecommendationService(incidents, runbooks)),
 			List.of(generator, ruleBased), ruleBased, new AnalysisGuardrails(), new InMemoryAnalysisRepository(),
-			incidents, new AnalysisMetrics(new SimpleMeterRegistry()));
+			incidents, new AnalysisMetrics(new SimpleMeterRegistry()), TransactionOperations.withoutTransaction());
 
 		UUID serviceId = services.save(new MonitoredService(UUID.randomUUID(), "Evaluation service", null, Instant.now())).id();
 		for (HistorySpec past : scenario.historyOrEmpty()) {

@@ -35,11 +35,8 @@ public class MonitoredServiceApplicationService {
 	}
 
 	private String normalizeDescription(String description) {
-		if (description == null) {
-			return null;
-		}
-
-		return description.trim();
+		// Oracle stores an empty string as NULL; normalising here keeps responses consistent.
+		return description == null || description.isBlank() ? null : description.trim();
 	}
 
 }

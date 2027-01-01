@@ -63,4 +63,4 @@ The LLM provider is off by default (`OPSPILOT_AI_PROVIDER=none`). Enabling Claud
 - Model quality can be compared against the deterministic baseline using the same context and
   the same guardrails.
 - Similarity is lexical; synonyms and paraphrases are not matched until embeddings are added.
-- Analyses are stored in memory until Oracle persistence lands, like the rest of the MVP.
+- Analyses were stored in memory at first; since [ADR 0004](0004-oracle-persistence.md) they are stored in Oracle.

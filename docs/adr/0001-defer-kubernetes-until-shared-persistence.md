@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-18
+- Update 2026-12-31: criteria 1, 2, 4 and 5 below are met by [ADR 0004](0004-oracle-persistence.md)
 
 ## Context
 

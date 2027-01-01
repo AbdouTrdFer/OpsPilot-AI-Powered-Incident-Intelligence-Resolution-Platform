@@ -80,8 +80,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Start backend (rule-based analysis, no API key)
+      - name: Start backend (H2 "local" profile, rule-based analysis, no API key)
         working-directory: backend
+        env:
+          SPRING_PROFILES_ACTIVE: local
         run: |
           chmod +x ./mvnw
           # Retry the Maven distribution download; the host occasionally drops connections.

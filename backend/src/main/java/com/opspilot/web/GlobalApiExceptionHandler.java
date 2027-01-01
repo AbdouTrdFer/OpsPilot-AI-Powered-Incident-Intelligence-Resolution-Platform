@@ -1,12 +1,17 @@
 package com.opspilot.web;
 
+import com.opspilot.persistence.ConcurrentUpdateException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -45,6 +50,34 @@ public class GlobalApiExceptionHandler {
 		problemDetail.setProperty("parameter", exception.getParameterName());
 
 		return ResponseEntity.badRequest().body(problemDetail);
+	}
+
+	@ExceptionHandler(ConcurrentUpdateException.class)
+	public ResponseEntity<ProblemDetail> handleConcurrentUpdate(ConcurrentUpdateException exception) {
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+			HttpStatus.CONFLICT,
+			"This " + exception.getResource() + " was changed by someone else at the same time. Reload it and try again.");
+		problemDetail.setTitle("Concurrent update");
+		problemDetail.setProperty("resource", exception.getResource());
+		problemDetail.setProperty("id", exception.getId());
+
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
+	}
+
+	/** The database is unreachable or overloaded: nothing was written and the client may retry. */
+	@ExceptionHandler({
+		DataAccessResourceFailureException.class,
+		TransientDataAccessException.class,
+		CannotCreateTransactionException.class
+	})
+	public ResponseEntity<ProblemDetail> handleStorageUnavailable(RuntimeException exception) {
+		log.error("Storage is unavailable", exception);
+		ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+			HttpStatus.SERVICE_UNAVAILABLE,
+			"Data storage is temporarily unavailable. Try again in a moment.");
+		problemDetail.setTitle("Storage unavailable");
+
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(problemDetail);
 	}
 
 	@ExceptionHandler(IllegalArgumentException.class)

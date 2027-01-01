@@ -13,6 +13,7 @@ import com.opspilot.incident.IncidentNotFoundException;
 import com.opspilot.incident.IncidentSeverity;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionOperations;
 
 class IncidentAnalysisServiceTests {
 
@@ -134,7 +135,8 @@ class IncidentAnalysisServiceTests {
 
 	private IncidentAnalysisService service(List<HypothesisGenerator> generators) {
 		return new IncidentAnalysisService(fixtures.assembler, generators, ruleBased, new AnalysisGuardrails(),
-			repository, fixtures.incidents, new AnalysisMetrics(meterRegistry));
+			repository, fixtures.incidents, new AnalysisMetrics(meterRegistry),
+			TransactionOperations.withoutTransaction());
 	}
 
 	private Incident incidentWithEvidence() {
