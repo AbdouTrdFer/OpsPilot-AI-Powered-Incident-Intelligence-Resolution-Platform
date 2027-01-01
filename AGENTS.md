@@ -51,11 +51,11 @@ Implemented:
 
 - `backend/` Spring Boot modular monolith on Oracle (Spring JDBC, Flyway, optimistic locking; H2 only for the `local` profile and tests): `servicecatalog`, `incident` (lifecycle, notes, evidence, timeline), `runbook`, `access` (sessions, roles, users), `alerting` (Alertmanager webhook), and `analysis` (TF-IDF retrieval, context assembly, Claude generator via the Anthropic Java SDK, rule-based fallback, guardrails, feedback, metrics, evaluation harness).
 - `frontend/` Next.js dashboard that talks to the API only from the server.
-- Compose stack (Oracle + backend + dashboard), CI for both apps with an end-to-end smoke test, JaCoCo coverage gate, k6 scenarios, demo seed script.
+- Compose stack (Oracle + backend + dashboard), CI for both apps, a workflow that tests the whole stack on Oracle and records the demo, JaCoCo coverage gate, k6 scenarios, and `scripts/start-local.mjs` to run everything without Docker.
 
 Not implemented: log, metric and deployment collectors, embeddings/vector search, the investigation agent, OCI deployment.
 
-Key documents: `docs/architecture/ai-analysis.md`, `docs/architecture/frontend.md`, `docs/api-reference.md`, `docs/development.md`, `docs/adr/`.
+Key documents: `docs/architecture/ai-analysis.md`, `docs/architecture/frontend.md`, `docs/api-reference.md`, `docs/development.md`, `docs/alerting.md`, `docs/adr/`.
 
 ## Architecture Strategy
 

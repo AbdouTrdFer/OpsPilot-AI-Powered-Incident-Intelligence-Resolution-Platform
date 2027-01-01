@@ -1,23 +1,29 @@
 // Records a captioned product demo of the dashboard as a video.
 //
-//   node scripts/seed-demo.mjs                       # fresh backend with demo data first
-//   node e2e/demo.mjs [dashboardUrl] [outputDir]     # writes <outputDir>/opspilot-demo.webm
-//   ffmpeg -i <outputDir>/opspilot-demo.webm -c:v libx264 -crf 22 -pix_fmt yuv420p \
-//     -movflags +faststart docs/demo/opspilot-demo.mp4
+//   node scripts/seed-demo.mjs                               # freshly started stack, demo data first
+//   node e2e/demo.mjs [dashboardUrl] [outputDir] [apiUrl]    # writes <outputDir>/opspilot-demo.webm
 //
-// The walkthrough drives the real dashboard against a real backend. Captions, a visible cursor
-// and element highlights are injected into the page only for the recording. The narration is in
-// docs/demo/README.md.
-import { createRequire } from "node:module";
+// The "Full stack" workflow records it against the Docker Compose stack and converts it to MP4.
+// The walkthrough drives the real dashboard and sends a real alert to the webhook. Captions, a
+// visible cursor, element highlights and the request panel are drawn into the page only for the
+// recording. The narration is in docs/demo/README.md.
+//
+// Needs OPSPILOT_DEMO_PASSWORD and OPSPILOT_WEBHOOK_TOKEN (environment or .env).
 import { mkdirSync, renameSync } from "node:fs";
 import path from "node:path";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { request, setting } from "../../scripts/lib/api.mjs";
+import { sampleNotification } from "../../scripts/lib/sample-alert.mjs";
+import { chromium } from "./lib/browser.mjs";
 
 const baseUrl = (process.argv[2] ?? "http://localhost:3000").replace(/\/+$/, "");
+const apiUrl = (process.argv[4] ?? process.env.OPSPILOT_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
+const demoPassword = setting("OPSPILOT_DEMO_PASSWORD");
+const webhookToken = setting("OPSPILOT_WEBHOOK_TOKEN");
+if (!demoPassword || !webhookToken) throw new Error("Create .env first: node scripts/setup-env.mjs");
 const outputDir = path.resolve(process.argv[3] ?? "demo-output");
 const size = { width: 1280, height: 720 };
-const TOTAL_STEPS = 9;
+const TOTAL_STEPS = 10;
 
 mkdirSync(outputDir, { recursive: true });
 const browser = await chromium.launch();
@@ -50,6 +56,10 @@ async function ensureOverlay() {
       #demo-card .tag { color: #c4b5fd; font-size: 24px; margin-bottom: 28px; }
       #demo-card ul { text-align: left; margin: 0; padding: 0; list-style: none; }
       #demo-card li { margin: 6px 0; } #demo-card li::before { content: "▸ "; color: #a78bfa; }
+      #demo-request { position: fixed; top: 84px; right: 24px; width: 640px; z-index: 2147483646; margin: 0;
+        background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 16px 20px; white-space: pre-wrap;
+        font: 13.5px/1.55 ui-monospace, Consolas, "Liberation Mono", monospace; box-shadow: 0 16px 40px rgba(0,0,0,.35); }
+      #demo-request b { color: #c4b5fd; font-weight: 600; } #demo-request i { color: #86efac; font-style: normal; }
       #demo-card .small { color: #94a3b8; font-size: 15px; margin-top: 28px; }`;
     document.head.appendChild(style);
     const caption = document.createElement("div");
@@ -75,6 +85,9 @@ async function caption(step, title, text, hold = 4200) {
   );
   await pause(hold);
 }
+
+const hideCaption = () =>
+  page.evaluate(() => document.getElementById("demo-caption")?.style.setProperty("opacity", "0"));
 
 // Scroll so the element sits near the top, leaving the bottom of the screen to the caption.
 async function reveal(locator) {
@@ -156,6 +169,32 @@ async function card(html, hold) {
   await page.evaluate(() => document.getElementById("demo-card")?.remove());
 }
 
+/** Sends the alert to the webhook and shows the real request and answer next to the page. */
+async function sendAlert(notification) {
+  const [first, ...others] = notification.alerts;
+  await ensureOverlay();
+  await page.evaluate((body) => {
+    document.getElementById("demo-request")?.remove();
+    const panel = document.createElement("pre");
+    panel.id = "demo-request";
+    const heading = document.createElement("b");
+    heading.textContent = "Alertmanager  →  POST /api/v1/webhooks/alertmanager\n";
+    panel.append(heading, body);
+    document.body.appendChild(panel);
+  }, `Authorization: Bearer ••••••••••••\n\n${JSON.stringify(
+    { status: first.status, labels: first.labels, annotations: first.annotations }, null, 2)}\n+ ${others.length} more alert (${others.map((alert) => alert.labels.alertname)})\n`);
+  await pause(3500);
+  const { alerts } = await request(apiUrl, "POST", "/api/v1/webhooks/alertmanager", { token: webhookToken, body: notification });
+  await page.evaluate((lines) => {
+    const answer = document.createElement("i");
+    answer.textContent = `\n200 OK\n${lines.join("\n")}`;
+    document.getElementById("demo-request").append(answer);
+  }, alerts.map((alert, index) => `${notification.alerts[index].labels.alertname.padEnd(18)}${alert.outcome}`));
+  return alerts;
+}
+
+const hideRequest = () => page.evaluate(() => document.getElementById("demo-request")?.remove());
+
 async function settle() {
   await page.waitForLoadState("networkidle");
   await ensureOverlay();
@@ -163,141 +202,174 @@ async function settle() {
 
 // ---------------------------------------------------------------- walkthrough
 
+const incidentTitle = /^UpstreamTimeouts: Card payments time out/;
+const table = page.locator("table");
+const section = (name) => page.locator("section").filter({ has: page.getByRole("heading", { name }) });
+
+async function signInAs(username) {
+  await type(page.getByLabel("Username"), username);
+  await click(page.getByLabel("Password"));
+  await page.getByLabel("Password").fill(demoPassword);
+  await click(page.getByRole("button", { name: "Sign in" }));
+  await page.getByRole("button", { name: "Sign out" }).waitFor();
+  await settle();
+}
+
 try {
   await page.goto(`${baseUrl}/incidents`);
   await settle();
   await card(
     `<h1>OpsPilot</h1><div class="tag">From incident detection to intelligent resolution</div>
      <ul>
-       <li>Track incidents, evidence and investigation notes</li>
-       <li>Find similar past incidents and the right runbook</li>
-       <li>Get AI root-cause hypotheses that cite their evidence</li>
-       <li>Keep a human in control of every decision</li>
+       <li>Alerts open incidents, without duplicates</li>
+       <li>Similar past incidents and the right runbook are found for you</li>
+       <li>AI root-cause hypotheses cite their evidence</li>
+       <li>People stay in control of every decision</li>
      </ul>
-     <div class="small">Product walkthrough · about 2 minutes</div>`,
-    6500,
+     <div class="small">Product walkthrough · under 3 minutes</div>`,
+    5500,
   );
 
-  // 1. Incident list
+  // 1. Sign in
+  await caption(1, "Everyone signs in",
+    "Viewers read, responders work on incidents, administrators manage services and users. The API enforces the roles, not just the screens.", 3500);
+  await signInAs("responder");
+  await highlight(table);
   await caption(1, "The incident list",
-    "Every incident with its service, severity, status and detection time. The demo data holds two active incidents and five resolved ones that become knowledge for new incidents.", 2500);
-  await highlight(page.locator("table"), 3500);
+    "Rania is on call. The demo data holds two active incidents and five resolved ones, which are knowledge for new incidents.", 4500);
   await clearHighlight();
-  await click(page.getByLabel("Status"));
-  await page.getByLabel("Status").selectOption("INVESTIGATING");
-  await click(page.getByRole("button", { name: "Filter" }));
-  await settle();
-  await caption(1, "Filter by service, status or severity",
-    "Filters are plain links, so a filtered view can be shared with the team during an incident.", 3500);
 
-  // 2. Incident detail
-  await click(page.getByRole("link", { name: "Checkout errors: connection timeouts after deploy" }));
+  // 2. Alert opens an incident
+  const notification = sampleNotification({ startsAt: new Date(Date.now() - 4 * 60_000).toISOString() });
+  await caption(2, "An alert arrives",
+    "Monitoring calls an authenticated webhook. It understands Prometheus Alertmanager and Grafana, and its token works nowhere else.", 500);
+  const opened = await sendAlert(notification);
+  if (opened.some((alert) => alert.outcome !== "INCIDENT_CREATED")) throw new Error("the alert did not open a new incident; start from a fresh database");
+  await pause(3000);
+  await hideRequest();
+  await page.reload();
+  await settle();
+  const incidentLink = page.getByRole("link", { name: incidentTitle });
+  await highlight(page.getByRole("row").filter({ has: incidentLink }));
+  await caption(2, "One incident for two related alerts",
+    "The affected service, the severity and the title come from the alert labels.", 4000);
+  await clearHighlight();
+
+  // 3. Idempotency
+  await caption(3, "Alerts repeat. Incidents don't.",
+    "Monitoring systems send the same alert again and again, sometimes at the same moment. OpsPilot recognises every repeat.", 300);
+  const repeated = await sendAlert(notification);
+  if (repeated.some((alert) => alert.outcome !== "DUPLICATE")) throw new Error("the repeated alert was not recognised");
+  await pause(3500);
+  await hideRequest();
+  await hideCaption();
+
+  // 4. Incident page
+  await click(incidentLink);
   await page.waitForURL(/\/incidents\/[0-9a-f-]{36}$/);
   await settle();
-  await highlight(page.locator("header").filter({ hasText: "Checkout errors" }));
-  await caption(2, "One page per incident",
-    "Severity, status, affected service and timestamps, with the lifecycle action on the right. OpsPilot enforces OPEN → INVESTIGATING → RESOLVED.", 5000);
-
-  // 3. Evidence and timeline
-  const evidence = page.locator("section").filter({ has: page.getByRole("heading", { name: /^Evidence/ }) });
-  await highlight(evidence);
-  await caption(3, "Evidence: what responders observed",
-    "Alerts, logs, metrics, traces, deploys and config changes are attached to the incident. Here: a 5xx alert, a HikariPool connection timeout and a deploy three minutes earlier.", 6000);
+  await highlight(section(/^Evidence/));
+  await caption(4, "The alerts are already attached as evidence",
+    "Responders add logs, metrics, traces and deployments next to them.", 4500);
   await clearHighlight();
+  await click(page.getByRole("button", { name: "Start investigating" }));
+  await page.getByRole("button", { name: "Resolve incident" }).waitFor();
   const note = page.getByLabel("Investigation note");
-  await note.scrollIntoViewIfNeeded();
-  await caption(3, "Notes go on the audit timeline",
-    "Every change (creation, status, evidence, notes, analyses, reviews) is recorded in order.", 1200);
-  await type(note, "Rollback of release 2025.03 prepared, waiting for analysis");
+  await reveal(section("Timeline"));
+  await caption(4, "Rania takes the incident", "Notes capture what was checked, and become input for the analysis.", 800);
+  await type(note, "Processor status page confirms degraded performance");
   await click(page.getByRole("button", { name: "Add note" }));
-  await page.getByText("Rollback of release 2025.03 prepared").first().waitFor();
-  await highlight(page.locator("section").filter({ has: page.getByRole("heading", { name: "Timeline" }) }).locator("ol"), 3000);
+  await page.getByText("Processor status page confirms").first().waitFor();
+  await highlight(section("Timeline").locator("ol"));
+  await caption(4, "The timeline shows who did what",
+    "The webhook opened the incident, Rania started the investigation and added a note. Entries are never changed or removed.", 5000);
   await clearHighlight();
 
-  // 4. Related knowledge
+  // 5. Related knowledge
   const related = page.locator("aside");
   await highlight(related.locator("section").nth(1));
-  await caption(4, "Has this happened before?",
-    "OpsPilot ranks resolved incidents by text similarity and shows how each one was fixed. Here it finds the earlier connection-pool outage and its rollback.", 5500);
+  await caption(5, "Has this happened before?",
+    "OpsPilot ranks resolved incidents by similarity and shows how each one was fixed. Here: a failover to the secondary processor.", 5000);
   await highlight(related.locator("section").nth(2));
-  await caption(4, "Which runbook applies?",
-    "Runbooks for this service are ranked against the incident, so the right procedure is one click away.", 4500);
+  await caption(5, "Which runbook applies?",
+    "Runbooks are ranked against the incident, so the right procedure is one click away.", 4000);
   await clearHighlight();
 
-  // 5. AI analysis
-  const analysis = page.locator("section").filter({ has: page.getByRole("heading", { name: "AI analysis" }) });
-  await analysis.scrollIntoViewIfNeeded();
-  await highlight(analysis.locator("p").first());
-  await caption(5, "AI analysis",
-    "With an Anthropic API key, OpsPilot asks Claude for root-cause hypotheses. This recording runs without a key, so the built-in rule-based engine answers; it is also the automatic fallback.", 6500);
+  // 6. AI analysis
+  const analysis = section("AI analysis");
+  await highlight(analysis);
+  await caption(6, "AI analysis",
+    "With an Anthropic API key, Claude proposes root causes. This recording runs without a key, so the built-in rule-based engine answers. It is also the automatic fallback.", 6000);
   await clearHighlight();
   await click(page.getByRole("button", { name: "Run analysis" }));
   await page.getByRole("heading", { name: "Hypotheses" }).waitFor();
   await settle();
-  await analysis.getByRole("heading", { name: "Hypotheses" }).scrollIntoViewIfNeeded();
   await highlight(analysis.locator("ol").first());
-  await caption(5, "Hypotheses, ranked with confidence",
-    "Each hypothesis explains its reasoning and cites its sources: E = evidence, N = note, I = similar incident, R = runbook. Claims without evidence get capped confidence and are flagged as uncited.", 7000);
+  await caption(6, "Ranked hypotheses with sources",
+    "E is evidence, N a note, I a similar incident, R a runbook. Claims without a source get a low confidence, and invented sources are removed.", 7000);
   await clearHighlight();
-  await pointAt(analysis.locator("span.font-mono").first());
-  await caption(5, "Every claim is traceable",
-    "Hover a citation to see the source it points to. Citations to sources that do not exist are removed before the result is shown.", 4500);
 
-  // 6. Guardrails
+  // 7. Guardrails
   await highlight(analysis.getByRole("note"));
-  await caption(6, "Built-in guardrails",
-    "A disclaimer is always shown, risky actions are marked as needing human approval, and text inside logs is treated as data, so a log line cannot instruct the AI.", 6000);
+  await caption(7, "Built-in guardrails",
+    "Risky actions are marked as needing human approval, and text inside logs is treated as data, so a log line cannot instruct the AI.", 5500);
   await clearHighlight();
   await click(analysis.getByText(/^Sources \(/));
   await highlight(analysis.locator("details"));
-  await caption(6, "Fully auditable",
-    "Each run records its sources, provider, model, prompt version, latency and token usage, for review and cost tracking.", 5000);
+  await caption(7, "Fully auditable",
+    "Every run keeps its sources, model, prompt version, duration and token usage.", 4000);
   await clearHighlight();
 
-  // 7. Human review
+  // 8. Human review
   const verdict = analysis.getByLabel("Was this useful?");
-  await verdict.scrollIntoViewIfNeeded();
-  await caption(7, "The responder decides",
-    "Engineers rate each analysis. Reviews go on the timeline and feed the quality metrics.", 1500);
+  await reveal(verdict);
+  await caption(8, "The responder decides",
+    "Engineers rate each analysis. Ratings go on the timeline and measure how useful the AI is.", 1200);
   await click(verdict);
   await verdict.selectOption("ACCEPTED");
-  await type(analysis.getByLabel("Comment"), "Pool size change in 2025.03 confirmed");
+  await type(analysis.getByLabel("Comment"), "Confirmed by the processor");
   await click(analysis.getByRole("button", { name: "Submit review" }));
   await analysis.getByText("Reviewed as").waitFor();
-  await highlight(analysis.getByText("Reviewed as"), 2500);
+  await highlight(analysis.getByText("Reviewed as"), 2000);
   await clearHighlight();
 
-  // 8. Resolve
+  // 9. Resolve
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   await pause(800);
-  await caption(8, "Resolve with a summary",
-    "Resolving requires a summary of the fix. It becomes searchable knowledge that future analyses can cite.", 1500);
-  // The seeded checkout incident is already INVESTIGATING, so the form asks for the summary.
-  const summary = page.getByLabel("Resolution summary");
-  await type(summary, "Rolled back release 2025.03 (pool size halved); added pool saturation alert");
+  await caption(9, "Resolve with a summary",
+    "An alert that stops never closes an incident by itself. A person says what fixed it, and future analyses can cite that.", 2000);
+  await type(page.getByLabel("Resolution summary"), "Failed over to the secondary processor");
   await click(page.getByRole("button", { name: "Resolve incident" }));
   await page.getByText("Resolution: ").waitFor();
   await settle();
-  await highlight(page.getByText("Resolution: ").locator(".."), 3500);
+  await highlight(page.getByText("Resolution: ").locator(".."), 3000);
   await clearHighlight();
 
-  // 9. Knowledge base
-  await click(page.getByRole("link", { name: "Runbooks" }));
-  await page.waitForURL(/\/runbooks/);
+  // 10. Roles
+  await hideCaption();
+  await click(page.getByRole("button", { name: "Sign out" }));
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
   await settle();
-  await caption(9, "Runbooks and services",
-    "Teams maintain runbooks per service or across services, with tags. Everything shown here is also available through a documented REST API.", 5000);
+  await caption(10, "What a viewer sees", "Victor may follow incidents, but not change them.", 300);
+  await signInAs("viewer");
+  await click(page.getByRole("link", { name: "Search latency spike with pod restarts" }));
+  await page.waitForURL(/\/incidents\/[0-9a-f-]{36}$/);
+  await settle();
+  await highlight(page.getByText("Your role is read-only").locator(".."));
+  await caption(10, "Read-only, everywhere",
+    "Viewers see the whole incident without any actions. If they call the API directly, it answers 403.", 5000);
+  await clearHighlight();
 
   await card(
     `<h1>OpsPilot</h1><div class="tag">Evidence-grounded incident intelligence</div>
      <ul>
-       <li>Spring Boot API · Next.js dashboard · Claude via the Anthropic Java SDK</li>
-       <li>Every AI claim cites its evidence; humans approve every action</li>
-       <li>Works offline with a deterministic fallback engine</li>
-       <li>Tested: unit, integration, AI evaluation, browser end-to-end, load</li>
+       <li>Spring Boot · Next.js · Oracle AI Database · Claude</li>
+       <li>Alerts in, one incident out, every change attributed</li>
+       <li>Every AI claim cites its evidence, and people decide</li>
+       <li>Tested on real Oracle, in the browser and under load</li>
      </ul>
-     <div class="small">Enable Claude: OPSPILOT_AI_PROVIDER=anthropic and ANTHROPIC_API_KEY · docs/review-guide.md</div>`,
-    7000,
+     <div class="small">docker compose up  ·  or without Docker: node scripts/start-local.mjs</div>`,
+    6000,
   );
 } catch (error) {
   console.error(`✗ demo failed: ${error.message}`);
