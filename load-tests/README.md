@@ -62,4 +62,4 @@ Set `K6_NO_USAGE_REPORT=true` to stop k6 from sending anonymous usage statistics
 
 The thresholds are regression guards, not production capacity claims. Run tests against an isolated environment and record the host resources, application version, dataset, and k6 parameters before comparing results.
 
-The current in-memory repositories make this a single-instance baseline. Meaningful horizontal-scaling tests must wait until shared Oracle persistence replaces process-local state.
+That reference run predates Oracle persistence, so do not compare new results with it directly. Record a new baseline on the target database before testing several replicas.

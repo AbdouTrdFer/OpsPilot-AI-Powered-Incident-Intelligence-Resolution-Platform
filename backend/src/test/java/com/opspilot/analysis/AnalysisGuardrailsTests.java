@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import com.opspilot.incident.Incident;
@@ -88,6 +89,19 @@ class AnalysisGuardrailsTests {
 
 		assertThat(hypothesis.statement()).hasSize(AnalysisGuardrails.MAX_SHORT_TEXT);
 		assertThat(hypothesis.rationale()).hasSize(AnalysisGuardrails.MAX_LONG_TEXT);
+	}
+
+	@Test
+	void auditTextDoesNotDependOnTheServerLocale() {
+		Locale original = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.FRANCE);
+			assertThat(guardrails.apply(draft(new Hypothesis("H", 1.5, "", List.of("E1"))), context).adjustments())
+				.contains("Clamped confidence 1.50 into [0, 1]");
+		}
+		finally {
+			Locale.setDefault(original);
+		}
 	}
 
 	@Test

@@ -9,6 +9,9 @@ out/
 # Logs
 *.log
 
+# Local profile database (H2 file)
+data/
+
 # Environment and local configuration
 .env
 .env.*

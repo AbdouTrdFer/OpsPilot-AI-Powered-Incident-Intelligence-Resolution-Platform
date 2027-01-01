@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import com.opspilot.analysis.AnalysisContext;
@@ -42,6 +43,20 @@ class AnalysisPromptTests {
 			.contains("<source label=\"E1\" kind=\"EVIDENCE\" title=\"LOG from loki\" time=\"2026-12-01T10:00:00Z\">")
 			.contains("similarity=\"0.73\"")
 			.contains("Valid citation labels: E1, I1");
+	}
+
+	@Test
+	void rendersTheSamePromptWhateverTheServerLocale() {
+		Locale original = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.FRANCE);
+			assertThat(prompt.userMessage(context("Checkout errors",
+				new ContextSource("I1", SourceKind.SIMILAR_INCIDENT, UUID.randomUUID(), "Past", "Fix", T0, 0.734))))
+				.contains("similarity=\"0.73\"");
+		}
+		finally {
+			Locale.setDefault(original);
+		}
 	}
 
 	@Test

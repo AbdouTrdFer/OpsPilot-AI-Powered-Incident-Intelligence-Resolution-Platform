@@ -15,6 +15,8 @@ import java.util.UUID;
  *
  * @param symptoms how the failure presents; used for retrieval against incident descriptions
  * @param steps the procedure itself, usually Markdown
+ * @param version number of the stored revision this value was read from, used to detect concurrent
+ * revisions; {@link #NOT_STORED} for a runbook that has not been saved yet
  */
 public record Runbook(
 		UUID id,
@@ -24,8 +26,10 @@ public record Runbook(
 		String steps,
 		List<String> tags,
 		Instant createdAt,
-		Instant updatedAt) {
+		Instant updatedAt,
+		long version) {
 
+	public static final long NOT_STORED = 0;
 	public static final int MAX_STEPS_LENGTH = 10_000;
 	public static final int MAX_TAGS = 20;
 
@@ -44,12 +48,29 @@ public record Runbook(
 		tags = normalizeTags(tags);
 	}
 
+	/** Creates a runbook that has not been stored yet. */
+	public Runbook(
+			UUID id,
+			UUID serviceId,
+			String title,
+			String symptoms,
+			String steps,
+			List<String> tags,
+			Instant createdAt,
+			Instant updatedAt) {
+		this(id, serviceId, title, symptoms, steps, tags, createdAt, updatedAt, NOT_STORED);
+	}
+
 	public boolean appliesTo(UUID candidateServiceId) {
 		return serviceId == null || serviceId.equals(candidateServiceId);
 	}
 
 	public Runbook revise(String newTitle, String newSymptoms, String newSteps, List<String> newTags, Instant revisedAt) {
-		return new Runbook(id, serviceId, newTitle, newSymptoms, newSteps, newTags, createdAt, revisedAt);
+		return new Runbook(id, serviceId, newTitle, newSymptoms, newSteps, newTags, createdAt, revisedAt, version);
+	}
+
+	Runbook withVersion(long newVersion) {
+		return new Runbook(id, serviceId, title, symptoms, steps, tags, createdAt, updatedAt, newVersion);
 	}
 
 	static List<String> normalizeTags(List<String> rawTags) {

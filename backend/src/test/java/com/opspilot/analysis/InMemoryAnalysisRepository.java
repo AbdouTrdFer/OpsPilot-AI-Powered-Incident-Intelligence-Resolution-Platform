@@ -7,9 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-import org.springframework.stereotype.Repository;
-
-@Repository
+/** Fast stand-in for the JDBC repository in unit tests that need no database. */
 public class InMemoryAnalysisRepository implements AnalysisRepository {
 
 	private final ConcurrentMap<UUID, IncidentAnalysis> analyses = new ConcurrentHashMap<>();
@@ -17,6 +15,12 @@ public class InMemoryAnalysisRepository implements AnalysisRepository {
 	@Override
 	public IncidentAnalysis save(IncidentAnalysis analysis) {
 		analyses.put(analysis.id(), analysis);
+		return analysis;
+	}
+
+	@Override
+	public IncidentAnalysis saveFeedback(IncidentAnalysis analysis) {
+		analyses.replace(analysis.id(), analysis);
 		return analysis;
 	}
 
@@ -29,13 +33,6 @@ public class InMemoryAnalysisRepository implements AnalysisRepository {
 	public List<IncidentAnalysis> findByIncidentId(UUID incidentId) {
 		return analyses.values().stream()
 			.filter(analysis -> analysis.incidentId().equals(incidentId))
-			.sorted(Comparator.comparing(IncidentAnalysis::createdAt).reversed())
-			.toList();
-	}
-
-	@Override
-	public List<IncidentAnalysis> findAll() {
-		return analyses.values().stream()
 			.sorted(Comparator.comparing(IncidentAnalysis::createdAt).reversed())
 			.toList();
 	}

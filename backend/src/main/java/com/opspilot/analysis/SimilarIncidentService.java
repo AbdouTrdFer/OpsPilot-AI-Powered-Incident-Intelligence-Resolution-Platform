@@ -34,8 +34,7 @@ public class SimilarIncidentService {
 	public List<SimilarIncident> findSimilar(UUID incidentId, int limit) {
 		Incident target = incidents.get(incidentId);
 		String query = queryText(target, incidents.listEvidence(incidentId));
-		List<Incident> candidates = incidentRepository.findAll().stream()
-			.filter(candidate -> candidate.status() == IncidentStatus.RESOLVED)
+		List<Incident> candidates = incidentRepository.findByStatus(IncidentStatus.RESOLVED).stream()
 			.filter(candidate -> !candidate.id().equals(target.id()))
 			.toList();
 

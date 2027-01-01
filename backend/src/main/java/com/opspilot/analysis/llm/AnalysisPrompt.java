@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Objects;
 
 import com.opspilot.analysis.AnalysisContext;
@@ -56,7 +57,7 @@ public final class AnalysisPrompt {
 				message.append(" time=\"").append(DateTimeFormatter.ISO_INSTANT.format(source.timestamp())).append('"');
 			}
 			if (source.score() != null) {
-				message.append(" similarity=\"").append("%.2f".formatted(source.score())).append('"');
+				message.append(" similarity=\"").append(String.format(Locale.ROOT, "%.2f", source.score())).append('"');
 			}
 			message.append(">\n").append(escape(source.content())).append("\n</source>\n");
 		}

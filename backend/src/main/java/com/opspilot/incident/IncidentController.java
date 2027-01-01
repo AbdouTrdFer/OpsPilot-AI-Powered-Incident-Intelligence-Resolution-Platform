@@ -54,22 +54,14 @@ public class IncidentController {
 			@RequestParam(required = false) IncidentSeverity severity) {
 		validatePageRequest(page, size);
 
-		List<IncidentResponse> matchingIncidents = applicationService.list(serviceId, status, severity).stream()
-			.map(IncidentResponse::from)
-			.toList();
-		long requestedOffset = (long) page * size;
-		int fromIndex = (int) Math.min(requestedOffset, matchingIncidents.size());
-		int toIndex = Math.min(fromIndex + size, matchingIncidents.size());
-		int totalPages = matchingIncidents.isEmpty()
-			? 0
-			: (int) Math.ceil((double) matchingIncidents.size() / size);
+		IncidentPage incidents = applicationService.list(new IncidentFilter(serviceId, status, severity), page, size);
 
 		return new IncidentPageResponse(
-			matchingIncidents.subList(fromIndex, toIndex),
+			incidents.content().stream().map(IncidentResponse::from).toList(),
 			page,
 			size,
-			matchingIncidents.size(),
-			totalPages);
+			incidents.totalElements(),
+			Math.toIntExact((incidents.totalElements() + size - 1) / size));
 	}
 
 	@PatchMapping("/{id}/status")

@@ -5,9 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import org.springframework.stereotype.Repository;
-
-@Repository
+/** Fast stand-in for the JDBC repository in unit tests that need no database. */
 public class InMemoryEvidenceRepository implements EvidenceRepository {
 
 	private final List<Evidence> evidence = new CopyOnWriteArrayList<>();
