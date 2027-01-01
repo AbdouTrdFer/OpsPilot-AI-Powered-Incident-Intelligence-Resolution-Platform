@@ -128,8 +128,8 @@ jobs:
 
       - name: Install Playwright Chromium
         run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npm install --no-save --ignore-scripts playwright@1.66.1
+          node node_modules/playwright/cli.js install chromium
 
       - name: Run smoke test
         run: |
@@ -141,6 +141,9 @@ jobs:
 
       - name: Run role checks
         run: npm run e2e:roles -- http://localhost:3000 http://localhost:8080 e2e-artifacts
+
+      - name: Run alert webhook checks
+        run: npm run e2e:alerts -- http://localhost:3000 http://localhost:8080 e2e-artifacts
 
       - name: Upload screenshots and logs
         if: always()

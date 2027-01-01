@@ -41,6 +41,12 @@ public class JdbcMonitoredServiceRepository implements MonitoredServiceRepositor
 	}
 
 	@Override
+	public Optional<MonitoredService> findByName(String name) {
+		return jdbc.query("SELECT * FROM monitored_services WHERE LOWER(name) = LOWER(?) ORDER BY created_at, id",
+			SERVICE, name).stream().findFirst();
+	}
+
+	@Override
 	public List<MonitoredService> findAll() {
 		return jdbc.query("SELECT * FROM monitored_services ORDER BY LOWER(name), created_at, id", SERVICE);
 	}

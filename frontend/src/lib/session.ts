@@ -28,7 +28,7 @@ export async function endSession(): Promise<void> {
 
 /** Accepts only paths inside this dashboard, so a crafted link cannot redirect to another site. */
 export function safeReturnPath(value: string | null | undefined): string {
-  const base = "http://dashboard.invalid";
+  const base = "https://dashboard.invalid";
   if (!value || !value.startsWith("/") || !URL.canParse(value, base)) return "/incidents";
   const url = new URL(value, base);
   // URL parsing normalises tricks such as "//evil.example", "/\evil.example" and embedded tabs.

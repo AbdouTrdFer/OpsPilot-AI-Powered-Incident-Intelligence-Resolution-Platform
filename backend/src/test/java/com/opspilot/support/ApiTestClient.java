@@ -31,6 +31,7 @@ public final class ApiTestClient {
 	public static final String ADMIN_USERNAME = "admin";
 	public static final String ADMIN_PASSWORD = "throwaway-test-admin";
 	public static final String USER_PASSWORD = "throwaway-test-user";
+	public static final String WEBHOOK_TOKEN = "throwaway-test-webhook-token-0123456789";
 
 	/** One session per running application; password hashing is slow on purpose. */
 	private static final Map<Integer, String> ADMIN_TOKENS = new ConcurrentHashMap<>();

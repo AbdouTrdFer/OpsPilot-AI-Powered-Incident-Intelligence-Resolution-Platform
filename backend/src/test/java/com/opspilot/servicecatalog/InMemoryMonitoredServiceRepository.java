@@ -24,6 +24,13 @@ public class InMemoryMonitoredServiceRepository implements MonitoredServiceRepos
 	}
 
 	@Override
+	public Optional<MonitoredService> findByName(String name) {
+		return services.values().stream()
+			.filter(service -> service.name().equalsIgnoreCase(name))
+			.min(Comparator.comparing(MonitoredService::createdAt));
+	}
+
+	@Override
 	public List<MonitoredService> findAll() {
 		return services.values().stream()
 			.sorted(Comparator.comparing(MonitoredService::name, String.CASE_INSENSITIVE_ORDER)

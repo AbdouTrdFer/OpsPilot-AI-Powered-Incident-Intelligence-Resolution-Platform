@@ -68,6 +68,15 @@ role or disable themselves (`409`).
 
 Severities: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`. Invalid transitions return `409 Conflict`.
 
+### Alert webhook
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/v1/webhooks/alertmanager` | Receive an Alertmanager or Grafana notification (at most 500 alerts). Opens incidents, attaches evidence, and returns an `outcome` and `incidentId` per alert |
+
+This endpoint accepts only `Authorization: Bearer <OPSPILOT_WEBHOOK_TOKEN>`, not user sessions. See
+[alerting.md](alerting.md) for the setup, the mapping and the outcomes.
+
 ### Evidence
 
 | Method | Path | Purpose |
@@ -116,7 +125,7 @@ See [architecture/ai-analysis.md](architecture/ai-analysis.md) for how analyses 
 | `GET` | `/actuator/health/readiness` | Readiness probe |
 
 Only the health endpoints are exposed over HTTP. Analysis meters (`opspilot.analysis.runs`,
-`.latency`, `.tokens`, `.feedback`) are registered with Micrometer; expose them deliberately, for
+`.latency`, `.tokens`, `.feedback`) and `opspilot.alerts.received` are registered with Micrometer; expose them deliberately, for
 example with `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,metrics` on a private management
 network.
 

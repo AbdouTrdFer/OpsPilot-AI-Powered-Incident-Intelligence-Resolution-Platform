@@ -1,5 +1,7 @@
 package com.opspilot.access;
 
+import java.util.Set;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -10,6 +12,12 @@ public class CurrentActor {
 
 	/** Used outside a request, for example at startup. */
 	public static final String SYSTEM = "system";
+
+	/** Alerts received through the webhook. */
+	public static final String ALERT_WEBHOOK = "alert-webhook";
+
+	/** Names that no user may have, so an audit record always means what it says. */
+	static final Set<String> RESERVED = Set.of(SYSTEM, ALERT_WEBHOOK);
 
 	public String name() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

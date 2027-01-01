@@ -14,6 +14,8 @@ How to work on OpsPilot and how a change is validated before it is merged.
 
 ## Everyday loop
 
+To just run the product, use `node scripts/start-local.mjs`. To work on it with hot reload:
+
 ```bash
 # terminal 1: API on :8080 (rule-based analysis unless OPSPILOT_AI_PROVIDER=anthropic)
 # "local" uses an H2 file in backend/data/ instead of Oracle; delete that folder for a clean start.
@@ -39,6 +41,7 @@ itself; a backend started from a terminal or IDE does not.
 | Backend integration tests | The real HTTP API on a random port: status codes, problem details, validation, CORS, OpenAPI, wiring of the Claude provider against a local stub server | `*IntegrationTests.java` | yes |
 | Persistence contract | Exact round trips (Unicode, nanoseconds, long text), ordering and paging, optimistic locking under real concurrency, rollback of partial changes, constraints, state shared by two application instances | `persistence/PersistenceContractTests`, run on H2 by `DefaultDatabasePersistenceTests` and on real Oracle by `OraclePersistenceTests` (Testcontainers) | yes, both |
 | Full suite on Oracle | Every backend test above with Oracle instead of H2 | CI job "Full test suite on Oracle" (`OPSPILOT_TEST_DB_URL`) | yes |
+| Alert ingestion | Mapping, idempotency, eight simultaneous deliveries, token separation | `alerting/*Tests`, `e2e/alerts.mjs` | yes |
 | AI evaluation (offline) | Top-1/top-3 hypothesis accuracy, citation validity and prompt-injection resistance on 11 labelled scenarios; fails below thresholds | `analysis/evaluation/RuleBasedEvaluationTests` | yes |
 | AI evaluation (live) | The same scenarios against Claude | `ClaudeLiveEvaluationTests`, needs `OPSPILOT_LLM_EVAL=true` and credentials | no (paid) |
 | Coverage gate | ≥ 90% line and ≥ 80% branch coverage | JaCoCo in `./mvnw verify` | yes |
@@ -47,7 +50,8 @@ itself; a backend started from a terminal or IDE does not.
 | End-to-end | The full responder flow in Chromium against a real backend, failing on any broken stylesheet or script | `frontend/e2e/smoke.mjs` | yes |
 | End-to-end edge cases | Unknown/malformed ids, 404 route, server-side validation, stale-page conflict (409), invalid filters, backend outage | `frontend/e2e/edge-cases.mjs` | yes |
 | Containers | Both Docker images build | `docker build` steps in both workflows | yes |
-| Load | Lifecycle and analysis throughput/latency regressions | `load-tests/k6/*.js` | no (manual) |
+| Full stack | `docker compose up` with Oracle passes every browser suite and both load tests, and keeps its data when all containers are replaced; the demo is recorded from it | `.github/workflows/full-stack.yml` | yes |
+| Load | Lifecycle and analysis throughput/latency regressions | `load-tests/k6/*.js` | yes, on the full stack |
 
 No test calls the real Anthropic API unless explicitly enabled. Claude integration tests use
 `StubAnthropicServer`, a JDK HTTP server that returns canned Messages API responses, so they check
@@ -85,6 +89,7 @@ npm run e2e:edge -- http://localhost:3000 http://localhost:8080 http://localhost
 Load (backend running):
 
 ```bash
+export OPSPILOT_ADMIN_PASSWORD="$(sed -n 's/^OPSPILOT_ADMIN_PASSWORD=//p' .env)"
 k6 run load-tests/k6/incident-lifecycle.js
 k6 run load-tests/k6/incident-analysis.js
 ```
@@ -138,6 +143,7 @@ OPSPILOT_TEST_DB_URL="jdbc:tc:oracle:23.26.4-slim-faststart:///FREEPDB1" ./mvnw 
 | Backend fails to start: `Could not resolve placeholder 'OPSPILOT_DB_PASSWORD'` | No database configured. Use the `local` profile or set the Oracle variables from `.env`. |
 | Sign-in fails with the password from `.env` | The administrator is created once, with the password set at that time. Change it on the Users page, or start with an empty database. |
 | Sign-in seems to work but returns to the sign-in page | The browser dropped the `Secure` cookie because the dashboard was opened over plain HTTP on an address other than `localhost`. Use HTTPS, or set `OPSPILOT_COOKIE_SECURE=false` on a test network. |
+| `Database may be already in use` in `backend/data/api.log` | Another OpsPilot process uses the local H2 file. Stop it, then start again. |
 | Backend fails with `ORA-01017` after changing `.env` | The password only applies when the volume is first created. Restore the old value, or delete the data with `docker compose down --volumes`. |
 | `Found more than one migration with version …` | Leftover build output from another branch. Run `./mvnw clean`. |
 | `409 Concurrent update` | Someone else changed the same incident or runbook first. Reload and decide again; nothing was overwritten. |
