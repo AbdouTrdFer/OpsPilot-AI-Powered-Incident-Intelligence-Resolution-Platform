@@ -1,6 +1,7 @@
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
 import { Trend } from 'k6/metrics';
+import { signIn } from './session.js';
 
 // Exercises the intelligence path: evidence capture, similar-incident search, runbook
 // recommendations and analysis generation. Intended for the rule-based generator. Against a
@@ -32,7 +33,8 @@ export const options = {
   },
 };
 
-const jsonHeaders = { Accept: 'application/json', 'Content-Type': 'application/json' };
+// Set by setup() and, from its result, by every virtual user.
+let jsonHeaders;
 
 const HISTORY = [
   ['Checkout 5xx from database connection pool exhaustion', 'Rolled back release that halved maxPoolSize'],
@@ -42,8 +44,9 @@ const HISTORY = [
 
 export function setup() {
   waitForReadiness();
+  jsonHeaders = signIn(BASE_URL);
 
-  const status = http.get(`${BASE_URL}/api/v1/analysis/status`).json();
+  const status = http.get(`${BASE_URL}/api/v1/analysis/status`, { headers: jsonHeaders }).json();
   if (status.aiEnabled && __ENV.ALLOW_LLM !== 'true') {
     fail(`Provider ${status.provider} is enabled: every iteration would call the model. Set ALLOW_LLM=true to proceed.`);
   }
@@ -67,10 +70,11 @@ export function setup() {
     patch(`/api/v1/incidents/${incident.id}/status`, { status: 'RESOLVED', resolutionSummary: resolution });
   }
 
-  return { serviceId: service.id, provider: status.provider };
+  return { serviceId: service.id, provider: status.provider, headers: jsonHeaders };
 }
 
 export default function (data) {
+  jsonHeaders = data.headers;
   const incident = post('/api/v1/incidents', {
     serviceId: data.serviceId,
     title: `Checkout connection timeouts vu-${__VU} iteration-${__ITER}`,
@@ -85,8 +89,8 @@ export default function (data) {
   }, 201);
 
   const retrievalStarted = Date.now();
-  const similar = http.get(`${BASE_URL}/api/v1/incidents/${incident.id}/similar`);
-  const runbooks = http.get(`${BASE_URL}/api/v1/incidents/${incident.id}/runbook-recommendations`);
+  const similar = http.get(`${BASE_URL}/api/v1/incidents/${incident.id}/similar`, { headers: jsonHeaders });
+  const runbooks = http.get(`${BASE_URL}/api/v1/incidents/${incident.id}/runbook-recommendations`, { headers: jsonHeaders });
   retrievalDuration.add(Date.now() - retrievalStarted);
   check(similar, { 'similar incidents found': (r) => r.status === 200 && r.json().length > 0 });
   check(runbooks, { 'runbook recommended': (r) => r.status === 200 && r.json().length > 0 });

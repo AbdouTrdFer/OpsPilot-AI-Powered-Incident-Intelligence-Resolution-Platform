@@ -5,6 +5,7 @@ import { Field, Select, TextInput } from "@/components/fields";
 import { api } from "@/lib/api";
 import { confidencePercent, formatDateTime, humanize } from "@/lib/format";
 import type { Analysis, AnalysisStatus } from "@/lib/types";
+import { allows, currentUser } from "@/lib/user";
 
 /**
  * AI analysis panel. Every claim is shown with the citation labels the backend validated, the
@@ -21,6 +22,7 @@ export async function AnalysisPanel({ incidentId }: { incidentId: string }) {
   }
   // The API returns analyses newest first.
   const latest = analyses[0];
+  const canRespond = allows(await currentUser(), "RESPONDER");
 
   return (
     <section className="space-y-4 rounded-lg border border-violet-200 bg-white p-5">
@@ -32,16 +34,18 @@ export async function AnalysisPanel({ incidentId }: { incidentId: string }) {
             {status.promptVersion}
           </p>
         </div>
-        <ActionForm
-          action={runAnalysisAction.bind(null, incidentId)}
-          submitLabel={latest ? "Re-run analysis" : "Run analysis"}
-          pendingLabel="Analyzing…"
-          className="flex flex-col items-end gap-2"
-        />
+        {canRespond && (
+          <ActionForm
+            action={runAnalysisAction.bind(null, incidentId)}
+            submitLabel={latest ? "Re-run analysis" : "Run analysis"}
+            pendingLabel="Analyzing…"
+            className="flex flex-col items-end gap-2"
+          />
+        )}
       </div>
 
       {latest ? (
-        <AnalysisView analysis={latest} />
+        <AnalysisView analysis={latest} canReview={canRespond} />
       ) : (
         <p className="text-sm text-slate-500">
           No analysis yet. Analysis uses this incident&apos;s evidence and notes, similar resolved incidents and matching runbooks.
@@ -52,7 +56,7 @@ export async function AnalysisPanel({ incidentId }: { incidentId: string }) {
   );
 }
 
-function AnalysisView({ analysis }: { analysis: Analysis }) {
+function AnalysisView({ analysis, canReview }: { analysis: Analysis; canReview: boolean }) {
   const sourcesByLabel = new Map(analysis.sources.map((source) => [source.label, source]));
   const cite = (labels: string[]) =>
     labels.length === 0 ? (
@@ -143,6 +147,8 @@ function AnalysisView({ analysis }: { analysis: Analysis }) {
             Reviewed as <span className="font-medium">{humanize(analysis.feedback.verdict)}</span>
             {analysis.feedback.comment ? `: “${analysis.feedback.comment}”` : ""}
           </p>
+        ) : !canReview ? (
+          <p className="text-xs text-slate-500">Not reviewed yet.</p>
         ) : (
           <ActionForm action={submitFeedbackAction.bind(null, analysis.id)} submitLabel="Submit review" className="flex flex-wrap items-end gap-2">
             <Field label="Was this useful?">

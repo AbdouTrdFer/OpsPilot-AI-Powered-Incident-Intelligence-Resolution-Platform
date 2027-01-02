@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.opspilot.access.CurrentActor;
 import com.opspilot.incident.InMemoryEvidenceRepository;
 import com.opspilot.incident.InMemoryIncidentEventRepository;
 import com.opspilot.incident.InMemoryIncidentRepository;
@@ -35,7 +36,7 @@ class RunbookRecommendationServiceTests {
 		paymentsId = services.save(new MonitoredService(UUID.randomUUID(), "Payments", null, Instant.now())).id();
 		searchId = services.save(new MonitoredService(UUID.randomUUID(), "Search", null, Instant.now())).id();
 		incidents = new IncidentApplicationService(new InMemoryIncidentRepository(),
-			new InMemoryIncidentEventRepository(), services, new InMemoryEvidenceRepository());
+			new InMemoryIncidentEventRepository(), services, new InMemoryEvidenceRepository(), new CurrentActor());
 		runbooks = new RunbookApplicationService(new InMemoryRunbookRepository(), services);
 		service = new RunbookRecommendationService(incidents, runbooks);
 	}

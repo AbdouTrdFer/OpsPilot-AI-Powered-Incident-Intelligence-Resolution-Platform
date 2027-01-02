@@ -1,6 +1,7 @@
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
 import { Trend } from 'k6/metrics';
+import { signIn } from './session.js';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const lifecycleDuration = new Trend('incident_lifecycle_duration', true);
@@ -25,13 +26,12 @@ export const options = {
   },
 };
 
-const jsonHeaders = {
-  Accept: 'application/json',
-  'Content-Type': 'application/json',
-};
+// Set by setup() and, from its result, by every virtual user.
+let jsonHeaders;
 
 export function setup() {
   waitForReadiness();
+  jsonHeaders = signIn(BASE_URL);
 
   const response = http.post(
     `${BASE_URL}/api/v1/services`,
@@ -46,10 +46,11 @@ export function setup() {
     fail(`Unable to create load-test service: ${response.status} ${response.body}`);
   }
 
-  return { serviceId: response.json('id') };
+  return { serviceId: response.json('id'), headers: jsonHeaders };
 }
 
 export default function (data) {
+  jsonHeaders = data.headers;
   const startedAt = Date.now();
   const incident = createIncident(data.serviceId);
 
@@ -62,7 +63,7 @@ export default function (data) {
 
   const timeline = http.get(
     `${BASE_URL}/api/v1/incidents/${incident.id}/events`,
-    { headers: { Accept: 'application/json' } },
+    { headers: jsonHeaders },
   );
   check(timeline, {
     'timeline returned': (response) => response.status === 200,

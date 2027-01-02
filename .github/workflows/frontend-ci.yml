@@ -5,10 +5,14 @@ on:
   push:
     paths:
       - "frontend/**"
+      - "backend/src/main/**"
+      - "scripts/**"
       - ".github/workflows/frontend-ci.yml"
   pull_request:
     paths:
       - "frontend/**"
+      - "backend/src/main/**"
+      - "scripts/**"
       - ".github/workflows/frontend-ci.yml"
 
 permissions:
@@ -85,6 +89,9 @@ jobs:
         env:
           SPRING_PROFILES_ACTIVE: local
         run: |
+          # Random credentials for this run; the test scripts read the same .env.
+          node ../scripts/setup-env.mjs
+          set -a; . ../.env; set +a
           chmod +x ./mvnw
           # Retry the Maven distribution download; the host occasionally drops connections.
           for attempt in 1 2 3 4; do
@@ -121,8 +128,8 @@ jobs:
 
       - name: Install Playwright Chromium
         run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npm install --no-save --ignore-scripts playwright@1.66.1
+          node node_modules/playwright/cli.js install chromium
 
       - name: Run smoke test
         run: |
@@ -131,6 +138,12 @@ jobs:
 
       - name: Run edge-case checks
         run: npm run e2e:edge -- http://localhost:3000 http://localhost:8080 http://localhost:3001
+
+      - name: Run role checks
+        run: npm run e2e:roles -- http://localhost:3000 http://localhost:8080 e2e-artifacts
+
+      - name: Run alert webhook checks
+        run: npm run e2e:alerts -- http://localhost:3000 http://localhost:8080 e2e-artifacts
 
       - name: Upload screenshots and logs
         if: always()

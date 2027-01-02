@@ -1,3 +1,4 @@
+import { sessionToken } from "./session";
 import type {
   Analysis,
   AnalysisStatus,
@@ -8,17 +9,21 @@ import type {
   IncidentEvent,
   IncidentPage,
   IncidentStatus,
+  Login,
   MonitoredService,
   ProblemDetail,
+  Role,
   Runbook,
   RunbookRecommendation,
   Severity,
   SimilarIncident,
+  User,
 } from "./types";
 
 /**
  * Server-side client for the OpsPilot API. It is only imported by Server Components and Server
- * Actions, so the API URL stays on the server and the browser never needs CORS access.
+ * Actions, so the API URL and the session token stay on the server and the browser never needs
+ * CORS access. Every call acts as the signed-in user, and the API decides what that user may do.
  */
 
 export class ApiError extends Error {
@@ -40,6 +45,10 @@ async function request<T>(path: string, init?: { method?: string; body?: unknown
   const headers: Record<string, string> = { Accept: "application/json" };
   if (init?.body !== undefined) {
     headers["Content-Type"] = "application/json";
+  }
+  const token = await sessionToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   const response = await fetch(`${apiBaseUrl()}${path}`, {
     method: init?.method ?? "GET",
@@ -78,6 +87,16 @@ export function incidentQueryString(query: IncidentQuery): string {
 const id = (value: string) => encodeURIComponent(value);
 
 export const api = {
+  login: (body: { username: string; password: string }) => request<Login>("/api/v1/auth/login", { method: "POST", body }),
+  logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
+  me: () => request<User>("/api/v1/auth/me"),
+
+  listUsers: () => request<User[]>("/api/v1/users"),
+  createUser: (body: { username: string; displayName?: string; password: string; role: Role }) =>
+    request<User>("/api/v1/users", { method: "POST", body }),
+  updateUser: (userId: string, body: { role?: Role; enabled?: boolean; password?: string }) =>
+    request<User>(`/api/v1/users/${id(userId)}`, { method: "PATCH", body }),
+
   listServices: () => request<MonitoredService[]>("/api/v1/services"),
   registerService: (body: { name: string; description?: string }) =>
     request<MonitoredService>("/api/v1/services", { method: "POST", body }),

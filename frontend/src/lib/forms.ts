@@ -1,10 +1,12 @@
 import {
   EVIDENCE_TYPES,
+  ROLES,
   SEVERITIES,
   STATUSES,
   type EvidenceType,
   type FeedbackVerdict,
   type IncidentStatus,
+  type Role,
   type Severity,
 } from "./types";
 
@@ -33,6 +35,46 @@ function optional(value: string): string | undefined {
 
 function oneOf<T extends string>(value: string, allowed: readonly T[]): value is T {
   return (allowed as readonly string[]).includes(value);
+}
+
+/** Passwords are taken literally: spaces at the start or end are part of the password. */
+function secret(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+export function parseSignIn(form: FormData): ParseResult<{ username: string; password: string }> {
+  const username = text(form, "username");
+  const password = secret(form, "password");
+  if (!username || !password) return { ok: false, error: "Enter your username and password." };
+  return { ok: true, value: { username, password } };
+}
+
+const PASSWORD_RULE = "The password must be 12 to 72 characters.";
+const validPassword = (password: string) => password.length >= 12 && password.length <= 72;
+
+export function parseCreateUser(
+  form: FormData,
+): ParseResult<{ username: string; displayName?: string; password: string; role: Role }> {
+  const username = text(form, "username");
+  const displayName = text(form, "displayName");
+  const password = secret(form, "password");
+  const role = text(form, "role");
+  if (!/^[A-Za-z0-9._-]{3,50}$/.test(username)) {
+    return { ok: false, error: "The username must be 3 to 50 letters, digits, dots, dashes or underscores." };
+  }
+  if (displayName.length > 100) return { ok: false, error: "The display name must be at most 100 characters." };
+  if (!validPassword(password)) return { ok: false, error: PASSWORD_RULE };
+  if (!oneOf(role, ROLES)) return { ok: false, error: "Choose a role." };
+  return { ok: true, value: { username, displayName: optional(displayName), password, role } };
+}
+
+export function parseUpdateUser(form: FormData): ParseResult<{ role: Role; enabled: boolean; password?: string }> {
+  const role = text(form, "role");
+  const password = secret(form, "password");
+  if (!oneOf(role, ROLES)) return { ok: false, error: "Choose a role." };
+  if (password && !validPassword(password)) return { ok: false, error: PASSWORD_RULE };
+  return { ok: true, value: { role, enabled: text(form, "enabled") === "true", password: optional(password) } };
 }
 
 export function parseCreateIncident(

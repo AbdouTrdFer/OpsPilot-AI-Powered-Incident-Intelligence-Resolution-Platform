@@ -17,6 +17,28 @@ The project uses Semantic Versioning. While the major version is zero, minor rel
 - an Oracle service in Compose, `scripts/setup-env.mjs` for random local passwords and a `local` profile (H2 file) for machines without Docker;
 - a persistence contract that runs on H2 and on real Oracle (Testcontainers), and a CI job that runs the whole backend suite on Oracle.
 
+#### Running it
+
+- `node scripts/start-local.mjs` builds and starts everything without Docker, on Windows, macOS and Linux;
+- the "Full stack" workflow runs the Compose stack on Oracle with every browser suite, both load tests and a data survival check;
+- a new demo video, recorded from that stack: alert, investigation, analysis, resolution and roles.
+
+#### Alert ingestion
+
+- `POST /api/v1/webhooks/alertmanager` opens incidents from Alertmanager and Grafana alerts and attaches them as evidence (ADR 0006, `docs/alerting.md`);
+- repeated and simultaneous deliveries are recognised, so each alert is recorded once;
+- a separate `OPSPILOT_WEBHOOK_TOKEN` that works only for the webhook;
+- `scripts/send-alert.mjs` to try it without a monitoring system, and the `opspilot.alerts.received` meter.
+
+#### Access control
+
+- sign-in with random, revocable session tokens stored as hashes, and BCrypt passwords (ADR 0005);
+- `ADMIN`, `RESPONDER` and `VIEWER` roles enforced by the API, with `401` and `403` problem details;
+- user administration in the API and on a new Users page; disabling a user or changing a password ends their sessions;
+- a sign-in page, role-aware controls and sign-out in the dashboard, with the token in an `HttpOnly` cookie;
+- the timeline records and shows who acted;
+- browser tests for roles, and seeded `responder` and `viewer` demo accounts (`OPSPILOT_DEMO_PASSWORD`).
+
 #### AI incident intelligence
 
 - evidence capture on incidents (`ALERT`, `LOG`, `METRIC`, `TRACE`, `DEPLOYMENT`, `CONFIG_CHANGE`, `OTHER`) and investigation notes on the timeline;
@@ -62,6 +84,7 @@ The project uses Semantic Versioning. While the major version is zero, minor rel
 
 ### Changed
 
+- every API call except sign-in, health and the API description needs a session token; set `OPSPILOT_ADMIN_PASSWORD` to create the first administrator;
 - the backend needs a database: set `OPSPILOT_DB_PASSWORD` for Oracle or use the `local` profile;
 - incident filtering and paging run in SQL, and blank optional descriptions are stored and returned as `null`;
 - the incident collection response now uses a page envelope instead of a bare JSON array;

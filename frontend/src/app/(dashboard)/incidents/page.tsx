@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Allowed } from "@/components/allowed";
 import { ApiErrorNotice } from "@/components/api-error";
 import { SeverityBadge, StatusBadge } from "@/components/badges";
 import { Skeleton } from "@/components/skeleton";
@@ -17,12 +18,16 @@ export default function IncidentsPage(props: PageProps<"/incidents">) {
     <section className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Incidents</h1>
-        <Link
-          href="/incidents/new"
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          New incident
-        </Link>
+        <Suspense fallback={null}>
+          <Allowed role="RESPONDER">
+            <Link
+              href="/incidents/new"
+              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+            >
+              New incident
+            </Link>
+          </Allowed>
+        </Suspense>
       </div>
       <Suspense fallback={<Skeleton label="Loading incidents…" />}>
         <IncidentList searchParams={props.searchParams} />

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.opspilot.access.CurrentActor;
 import com.opspilot.servicecatalog.MonitoredServiceRepository;
 
 import org.springframework.stereotype.Service;
@@ -24,16 +25,19 @@ public class IncidentApplicationService {
 	private final IncidentEventRepository incidentEventRepository;
 	private final MonitoredServiceRepository monitoredServiceRepository;
 	private final EvidenceRepository evidenceRepository;
+	private final CurrentActor currentActor;
 
 	public IncidentApplicationService(
 			IncidentRepository incidentRepository,
 			IncidentEventRepository incidentEventRepository,
 			MonitoredServiceRepository monitoredServiceRepository,
-			EvidenceRepository evidenceRepository) {
+			EvidenceRepository evidenceRepository,
+			CurrentActor currentActor) {
 		this.incidentRepository = incidentRepository;
 		this.evidenceRepository = evidenceRepository;
 		this.incidentEventRepository = incidentEventRepository;
 		this.monitoredServiceRepository = monitoredServiceRepository;
+		this.currentActor = currentActor;
 	}
 
 	public Incident create(UUID serviceId, String title, String description, IncidentSeverity severity) {
@@ -157,6 +161,7 @@ public class IncidentApplicationService {
 			previousStatus,
 			currentStatus,
 			summary,
+			currentActor.name(),
 			occurredAt));
 	}
 

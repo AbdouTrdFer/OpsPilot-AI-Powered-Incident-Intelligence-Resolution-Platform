@@ -10,6 +10,9 @@ public interface MonitoredServiceRepository {
 
 	Optional<MonitoredService> findById(UUID id);
 
+	/** Finds a service by name, ignoring case. If several share the name, the oldest is returned. */
+	Optional<MonitoredService> findByName(String name);
+
 	List<MonitoredService> findAll();
 
 }

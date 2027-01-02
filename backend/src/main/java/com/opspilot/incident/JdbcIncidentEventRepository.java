@@ -23,6 +23,7 @@ public class JdbcIncidentEventRepository implements IncidentEventRepository {
 		enumValue(row, "previous_status", IncidentStatus.class),
 		enumValue(row, "current_status", IncidentStatus.class),
 		row.getString("summary"),
+		row.getString("actor"),
 		instant(row, "occurred_at"));
 
 	private final JdbcTemplate jdbc;
@@ -35,11 +36,11 @@ public class JdbcIncidentEventRepository implements IncidentEventRepository {
 	public IncidentEvent save(IncidentEvent event) {
 		jdbc.update("""
 			INSERT INTO incident_events (id, incident_id, event_type, previous_status, current_status,
-				occurred_at, summary)
-			VALUES (?, ?, ?, ?, ?, ?, ?)
+				occurred_at, actor, summary)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			""",
 			text(event.id()), text(event.incidentId()), text(event.type()), text(event.previousStatus()),
-			text(event.currentStatus()), timestamp(event.occurredAt()), event.summary());
+			text(event.currentStatus()), timestamp(event.occurredAt()), event.actor(), event.summary());
 		return event;
 	}
 

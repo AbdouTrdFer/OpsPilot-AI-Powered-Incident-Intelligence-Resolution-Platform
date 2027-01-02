@@ -45,17 +45,17 @@ AI output must be presented as a hypothesis, not guaranteed truth. Show confiden
 
 ## Current Repository State
 
-The core incident workflow, the AI analysis slice, the dashboard and Oracle persistence are implemented; authentication is not. Inspect the repository before every task and treat the codebase as the source of truth. Do not claim that planned components are already implemented.
+The core incident workflow, the AI analysis slice, the dashboard, Oracle persistence, sign-in with roles, and the alert webhook are implemented. Inspect the repository before every task and treat the codebase as the source of truth. Do not claim that planned components are already implemented.
 
 Implemented:
 
-- `backend/` Spring Boot modular monolith on Oracle (Spring JDBC, Flyway, optimistic locking; H2 only for the `local` profile and tests): `servicecatalog`, `incident` (lifecycle, notes, evidence, timeline), `runbook`, and `analysis` (TF-IDF retrieval, context assembly, Claude generator via the Anthropic Java SDK, rule-based fallback, guardrails, feedback, metrics, evaluation harness).
+- `backend/` Spring Boot modular monolith on Oracle (Spring JDBC, Flyway, optimistic locking; H2 only for the `local` profile and tests): `servicecatalog`, `incident` (lifecycle, notes, evidence, timeline), `runbook`, `access` (sessions, roles, users), `alerting` (Alertmanager webhook), and `analysis` (TF-IDF retrieval, context assembly, Claude generator via the Anthropic Java SDK, rule-based fallback, guardrails, feedback, metrics, evaluation harness).
 - `frontend/` Next.js dashboard that talks to the API only from the server.
-- Compose stack (Oracle + backend + dashboard), CI for both apps with an end-to-end smoke test, JaCoCo coverage gate, k6 scenarios, demo seed script.
+- Compose stack (Oracle + backend + dashboard), CI for both apps, a workflow that tests the whole stack on Oracle and records the demo, JaCoCo coverage gate, k6 scenarios, and `scripts/start-local.mjs` to run everything without Docker.
 
-Not implemented: authentication and roles, telemetry ingestion, embeddings/vector search, the investigation agent, OCI deployment.
+Not implemented: log, metric and deployment collectors, embeddings/vector search, the investigation agent, OCI deployment.
 
-Key documents: `docs/architecture/ai-analysis.md`, `docs/architecture/frontend.md`, `docs/api-reference.md`, `docs/development.md`, `docs/adr/`.
+Key documents: `docs/architecture/ai-analysis.md`, `docs/architecture/frontend.md`, `docs/api-reference.md`, `docs/development.md`, `docs/alerting.md`, `docs/adr/`.
 
 ## Architecture Strategy
 
@@ -246,7 +246,7 @@ A task is complete only when:
 
 ## Immediate Next Milestone
 
-Authentication and roles (ADMIN, RESPONDER, VIEWER) in the API and the dashboard, then telemetry ingestion through an authenticated alert webhook. Schema changes follow `docs/development.md`, "Changing the database schema". Keep every AI change behind the evaluation harness (`docs/development.md`, "Changing the AI analysis").
+Semantic retrieval with Oracle AI Vector Search, measured against TF-IDF with the evaluation harness. New endpoints must fit the rules in `access/SecurityConfiguration` and be added to `RoleAuthorizationIntegrationTests`. Schema changes follow `docs/development.md`, "Changing the database schema". Keep every AI change behind the evaluation harness (`docs/development.md`, "Changing the AI analysis").
 
 ## Code Review Rules
 

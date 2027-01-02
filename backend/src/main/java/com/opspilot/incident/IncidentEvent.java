@@ -4,6 +4,11 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * One entry of an incident's timeline.
+ *
+ * @param actor username of whoever caused it; null for entries older than authentication
+ */
 public record IncidentEvent(
 		UUID id,
 		UUID incidentId,
@@ -11,6 +16,7 @@ public record IncidentEvent(
 		IncidentStatus previousStatus,
 		IncidentStatus currentStatus,
 		String summary,
+		String actor,
 		Instant occurredAt) {
 
 	public IncidentEvent {
